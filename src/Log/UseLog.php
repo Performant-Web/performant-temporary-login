@@ -118,6 +118,34 @@ final class UseLog {
 		return (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i ORDER BY logged_at ASC, id ASC LIMIT %d', $log, $excess ) );
 	}
 
+	/**
+	 * One page of log rows, newest first (time, then id).
+	 *
+	 * @param int $per_page Rows per page.
+	 * @param int $page     Page number from 1.
+	 * @return \stdClass[]
+	 */
+	public static function page( int $per_page, int $page ): array {
+		global $wpdb;
+		$per_page = max( 1, $per_page );
+		$offset   = ( max( 1, $page ) - 1 ) * $per_page;
+		$previous = $wpdb->suppress_errors( true );
+		$rows     = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY logged_at DESC, id DESC LIMIT %d OFFSET %d', Schema::current_tables()['log'], $per_page, $offset ) );
+		$wpdb->suppress_errors( $previous );
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Number of log rows.
+	 */
+	public static function count(): int {
+		global $wpdb;
+		$previous = $wpdb->suppress_errors( true );
+		$count    = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', Schema::current_tables()['log'] ) );
+		$wpdb->suppress_errors( $previous );
+		return (int) $count;
+	}
+
 	// phpcs:enable WordPress.DB.DirectDatabaseQuery
 	/**
 	 * Add one row. Quiet when the table is missing: logging never blocks the action being logged.

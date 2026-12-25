@@ -78,6 +78,15 @@ final class AdminScreen {
 			echo '<div class="notice notice-error"><p>' . esc_html__( "The plugin's tables could not be created, so links can't be made or listed. Deactivate and activate the plugin to try again; if it still fails, check that the database user may create tables.", 'performant-temporary-login' ) . '</p></div></div>';
 			return;
 		}
+		$log = self::is_log_tab();
+		self::tabs( $log );
+		if ( $log ) {
+			$table = new LogTable();
+			$table->prepare_items();
+			$table->display();
+			echo '</div>';
+			return;
+		}
 		self::form();
 		echo '<h2>' . esc_html__( 'Links', 'performant-temporary-login' ) . '</h2>';
 		self::revoke_all_form();
@@ -85,6 +94,31 @@ final class AdminScreen {
 		$table->prepare_items();
 		$table->display();
 		echo '</div>';
+	}
+
+	/**
+	 * Whether the Log tab is asked for.
+	 */
+	private static function is_log_tab(): bool {
+		return isset( $_GET['tab'] ) && 'log' === $_GET['tab']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- selects a view only.
+	}
+
+	/**
+	 * The Links and Log tabs.
+	 *
+	 * @param bool $log Whether Log is current.
+	 */
+	private static function tabs( bool $log ): void {
+		$tabs = array(
+			'links' => array( __( 'Links', 'performant-temporary-login' ), self::url() ),
+			'log'   => array( __( 'Log', 'performant-temporary-login' ), add_query_arg( 'tab', 'log', self::url() ) ),
+		);
+		echo '<nav class="nav-tab-wrapper">';
+		foreach ( $tabs as $key => $tab ) {
+			$current = ( 'log' === $key ) === $log;
+			echo '<a href="' . esc_url( $tab[1] ) . '" class="nav-tab' . ( $current ? ' nav-tab-active' : '' ) . '"' . ( $current ? ' aria-current="page"' : '' ) . '>' . esc_html( $tab[0] ) . '</a>';
+		}
+		echo '</nav>';
 	}
 
 	/**

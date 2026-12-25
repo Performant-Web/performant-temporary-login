@@ -142,6 +142,28 @@ final class LinkRepository {
 	}
 
 	/**
+	 * The temporary user id of each given link, by link id (one query). Missing links are absent.
+	 *
+	 * @param int[] $ids Link ids.
+	 * @return array<int,int>
+	 */
+	public function user_ids_of( array $ids ): array {
+		global $wpdb;
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+		if ( ! $ids ) {
+			return array();
+		}
+		$previous = $wpdb->suppress_errors( true );
+		$rows     = $wpdb->get_results( $wpdb->prepare( 'SELECT id, user_id FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', array_merge( array( $this->table() ), $ids ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+		$wpdb->suppress_errors( $previous );
+		$map = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$map[ (int) $row->id ] = (int) $row->user_id;
+		}
+		return $map;
+	}
+
+	/**
 	 * Number of link rows.
 	 *
 	 * @return int

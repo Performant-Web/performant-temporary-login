@@ -31,14 +31,24 @@ test.describe( 'Org pain suite: our entry points', () => {
 		expect( found.admin_post, 'admin-post actions of ours (add them to this spec)' ).toEqual( ADMIN_POST );
 	} );
 
-	test( 'perftl_create refuses anonymous requests and a missing nonce', async ( { page, playwright, baseURL } ) => {
+	test( 'perftl_create refuses anonymous requests and a missing nonce', async ( { page, playwright, baseURL, requestUtils } ) => {
 		const form = { action: 'perftl_create', name: 'Refused', role: 'editor', expiry: '86400', uses: '1' };
+		// Temporary users are created with a `perftl-` login; the admin's REST view shows each user's username.
+		const countTemporaryUsers = async (): Promise< number > => {
+			const users = ( await requestUtils.rest( { method: 'GET', path: '/wp/v2/users?context=edit&per_page=100&search=perftl-' } ) ) as { username: string }[];
+			return users.filter( ( user ) => user.username.startsWith( 'perftl-' ) ).length;
+		};
+		const before = await countTemporaryUsers();
+
 		const anonymous = await playwright.request.newContext( { baseURL: baseURL ?? undefined, storageState: { cookies: [], origins: [] } } );
 		const denied = await anonymous.post( '/wp-admin/admin-post.php', { form, maxRedirects: 0 } );
-		expect( denied.status(), 'anonymous' ).not.toBe( 200 );
+		// Core's admin-post.php answers 400 to an anonymous request: no nopriv handler of ours exists.
+		expect( denied.status(), 'anonymous' ).toBe( 400 );
 		await anonymous.dispose();
 
 		const noNonce = await page.request.post( '/wp-admin/admin-post.php', { form, maxRedirects: 0 } );
 		expect( noNonce.status(), 'administrator without a nonce' ).toBe( 403 );
+
+		expect( await countTemporaryUsers(), 'no temporary user was created' ).toBe( before );
 	} );
 } );

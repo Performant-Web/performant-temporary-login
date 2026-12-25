@@ -11,6 +11,7 @@ use Performant\TemporaryLogin\Admin\AdminScreen;
 use Performant\TemporaryLogin\Cleanup\ExpiryCleaner;
 use Performant\TemporaryLogin\Lifecycle\Lifecycle;
 use Performant\TemporaryLogin\Login\LoginEndpoint;
+use Performant\TemporaryLogin\Session\AccessLimiter;
 
 /**
  * Wires the components together on plugins_loaded. Components are added as they're built (SPEC §9, ROADMAP).
@@ -37,6 +38,7 @@ final class Plugin {
 
 		LoginEndpoint::register();
 		ExpiryCleaner::register();
+		AccessLimiter::register();
 
 		if ( is_admin() ) {
 			AdminScreen::register();

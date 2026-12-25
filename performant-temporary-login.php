@@ -39,3 +39,6 @@ register_activation_hook( __FILE__, array( Performant\TemporaryLogin\Lifecycle\L
 register_deactivation_hook( __FILE__, array( Performant\TemporaryLogin\Lifecycle\Lifecycle::class, 'deactivate' ) );
 
 add_action( 'plugins_loaded', array( Performant\TemporaryLogin\Plugin::class, 'boot' ) );
+
+// Not on plugins_loaded: the filter must be in place before any other plugin asks for the current user (SPEC §13).
+( new Performant\TemporaryLogin\Session\SessionEnforcer( new Performant\TemporaryLogin\Links\LinkRepository() ) )->register();

@@ -185,6 +185,38 @@ final class LinkRepository {
 	}
 
 	/**
+	 * Links the hourly cleanup should handle: ended live links first, then expired or revoked links whose user is still there.
+	 *
+	 * @param int $now   UTC unix time.
+	 * @param int $limit Most links to return.
+	 * @return Link[]
+	 */
+	public function due_for_cleanup( int $now, int $limit ): array {
+		global $wpdb;
+		$previous = $wpdb->suppress_errors( true );
+		$rows     = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM %i WHERE ( state IN ( 'active', 'used' ) AND expires_at <= %d )
+					OR ( state IN ( 'expired', 'revoked' ) AND user_id IN ( SELECT ID FROM %i ) )
+					ORDER BY ( state IN ( 'expired', 'revoked' ) ) ASC, expires_at ASC, id ASC LIMIT %d",
+				$this->table(),
+				$now,
+				$wpdb->users,
+				max( 1, $limit )
+			)
+		); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$wpdb->suppress_errors( $previous );
+
+		$links = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			if ( $row instanceof \stdClass ) {
+				$links[] = Link::from_row( $row );
+			}
+		}
+		return $links;
+	}
+
+	/**
 	 * The links table name for the current site.
 	 *
 	 * @return string

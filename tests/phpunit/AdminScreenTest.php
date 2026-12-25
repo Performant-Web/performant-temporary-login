@@ -84,6 +84,18 @@ class AdminScreenTest extends LinkTestCase {
 		$this->assertStringNotContainsString( 'action=perftl', $html );
 	}
 
+	public function test_revoked_row_with_note_shows_it() {
+		$id = $this->make(
+			array(
+				'user_id'    => 900001,
+				'expires_at' => time() + 3600,
+			)
+		);
+		$this->repo->set_state( $id, 'revoked', 'No administrator <b>x</b>' );
+		$html = $this->render();
+		$this->assertStringContainsString( 'Revoked, user not removed: No administrator &lt;b&gt;x&lt;/b&gt;', $html );
+	}
+
 	public function test_error_state_when_tables_are_gone() {
 		wp_set_current_user( $this->admin()->ID );
 		$this->drop_tables();

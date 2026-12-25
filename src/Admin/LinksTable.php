@@ -164,6 +164,14 @@ final class LinksTable extends WP_List_Table {
 		if ( LinkRepository::STATE_ACTIVE === $link->state && $link->expires_at <= time() ) {
 			return __( 'Expired', 'performant-temporary-login' );
 		}
+		if ( '' !== $link->removal_note && in_array( $link->state, array( LinkRepository::STATE_EXPIRED, LinkRepository::STATE_REVOKED ), true ) ) {
+			$label = LinkRepository::STATE_EXPIRED === $link->state
+				/* translators: %s: why the user could not be removed */
+				? __( 'Expired, user not removed: %s', 'performant-temporary-login' )
+				/* translators: %s: why the user could not be removed */
+				: __( 'Revoked, user not removed: %s', 'performant-temporary-login' );
+			return sprintf( $label, $link->removal_note );
+		}
 		return match ( $link->state ) {
 			LinkRepository::STATE_ACTIVE  => __( 'Active', 'performant-temporary-login' ),
 			LinkRepository::STATE_USED    => __( 'Used', 'performant-temporary-login' ),

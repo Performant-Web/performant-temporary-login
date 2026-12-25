@@ -8,6 +8,7 @@
 namespace Performant\TemporaryLogin;
 
 use Performant\TemporaryLogin\Admin\AdminScreen;
+use Performant\TemporaryLogin\Cleanup\ExpiryCleaner;
 use Performant\TemporaryLogin\Lifecycle\Lifecycle;
 use Performant\TemporaryLogin\Login\LoginEndpoint;
 
@@ -35,6 +36,7 @@ final class Plugin {
 		add_filter( 'wpmu_drop_tables', array( Lifecycle::class, 'drop_tables_on_site_delete' ), 10, 2 );
 
 		LoginEndpoint::register();
+		ExpiryCleaner::register();
 
 		if ( is_admin() ) {
 			AdminScreen::register();

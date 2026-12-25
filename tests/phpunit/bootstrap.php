@@ -49,3 +49,25 @@ require $perftl_tests_dir . '/includes/bootstrap.php';
 
 // get_plugin_data() for the header tests.
 require_once ABSPATH . 'wp-admin/includes/plugin.php';
+
+// wp-login.php defines these; the sign-in endpoint tests stand in for it.
+// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedFunctionFound -- core's own names.
+if ( ! function_exists( 'login_header' ) ) {
+	/**
+	 * Stand-in for wp-login.php's login_header().
+	 *
+	 * @param string $title   Page title.
+	 * @param string $message HTML message.
+	 */
+	function login_header( $title = '', $message = '' ) {
+		echo '<html><body><h1>' . esc_html( $title ) . '</h1>' . $message; // phpcs:ignore WordPress.Security.EscapeOutput
+	}
+
+	/**
+	 * Stand-in for wp-login.php's login_footer().
+	 */
+	function login_footer() {
+		echo '</body></html>';
+	}
+}
+// phpcs:enable

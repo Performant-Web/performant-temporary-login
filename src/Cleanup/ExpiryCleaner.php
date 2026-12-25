@@ -44,16 +44,17 @@ final class ExpiryCleaner {
 	}
 
 	/**
-	 * Handle up to 50 links, stopping before the next one once 20 seconds have passed.
+	 * Handle up to 50 links, stopping before the next one once 20 seconds have passed, then prune the log.
 	 *
 	 * @param int|null $now UTC unix time; defaults to the current time.
 	 * @return int Number of links handled.
 	 */
 	public function run( ?int $now = null ): int {
+		$now     = $now ?? time();
 		$started = microtime( true );
 		$handled = 0;
 
-		foreach ( $this->links->due_for_cleanup( $now ?? time(), self::BATCH_SIZE ) as $link ) {
+		foreach ( $this->links->due_for_cleanup( $now, self::BATCH_SIZE ) as $link ) {
 			if ( $handled > 0 && microtime( true ) - $started >= self::TIME_LIMIT ) {
 				break;
 			}
@@ -66,6 +67,7 @@ final class ExpiryCleaner {
 			$this->remover->remove( $link );
 			++$handled;
 		}
+		UseLog::prune( $now );
 		return $handled;
 	}
 }

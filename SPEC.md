@@ -176,7 +176,7 @@ No settings page. Limits (14 days, 30 days, 5,000 rows) are constants; a constan
 
 **Token:** 32 bytes from `random_bytes`, base64url (43 characters), as `<link id>.<secret>`. Only `hash('sha256', secret)` is stored: the secret already has 256 bits of entropy, so a slow hash adds nothing. The row is found by id and compared with `hash_equals`.
 
-**Hooks and REST:** no REST routes. Sign-in is `wp-login.php?action=perftl&t=<token>`. Admin POSTs use `admin-post.php` with a nonce and capability check. Filters for developers: `perftl_allowed_roles` (can only remove roles), `perftl_redirect_paths` (`apply_filters( 'perftl_redirect_paths', [ '/' ], $creator )`: a list of allowed path prefixes, default any path on this site; a link's redirect path must start with one). Action `perftl_link_used` carries the link id, never the token.
+**Hooks and REST:** no REST routes. Sign-in is `wp-login.php?action=perftl&t=<token>`. Admin POSTs use `admin-post.php` with a nonce and capability check. Filters for developers: `perftl_allowed_roles` (can only remove roles), `perftl_redirect_paths` (`apply_filters( 'perftl_redirect_paths', [ '/' ], $creator )`: a list of allowed path prefixes, default any path on this site; a link's redirect path must start with one). Filter `perftl_remote_address` (`apply_filters( 'perftl_remote_address', $address )`): the address the rate limit counts, for a site behind a reverse proxy; the result must be a valid IP address or it is ignored. Action `perftl_link_used` carries the link id, never the token.
 
 **Admin UI:** one submenu under Users, "Temporary Login": list table (empty, loading, error states), a create form, a Log tab. Assets load only there.
 

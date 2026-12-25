@@ -27,4 +27,5 @@ So a chat or email preview can't use up a one-time link.
 * In development.
 * Users → Temporary Login: create a link, see it once, list all links.
 * Opening a link shows a confirm page; pressing Sign in uses the link and signs the temporary user in.
+* A temporary user, whatever their role, cannot add, edit, promote or delete users (their own profile included), make links, use application passwords, or sign in or reset with a password.
 * Revoke one link, or all of them, from the list; the temporary users are signed out and removed at once.

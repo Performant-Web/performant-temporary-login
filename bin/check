@@ -48,7 +48,7 @@ WP_FN='wp_in_stack() { local p; p="$(command -v wp)" || { echo "wp not found in 
 	runuser -u www-data -- php -dmemory_limit=512M "$p" "$@"; }'
 # The spec bin/check --fast runs when admin UI files change. Point it at the
 # main screen's spec once there is one.
-UI_SPEC=tests/e2e/smoke.spec.ts
+UI_SPEC=tests/e2e/create.spec.ts
 
 MODE=fast
 BASE=origin/main

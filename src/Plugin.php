@@ -7,6 +7,7 @@
 
 namespace Performant\TemporaryLogin;
 
+use Performant\TemporaryLogin\Admin\AdminScreen;
 use Performant\TemporaryLogin\Lifecycle\Lifecycle;
 
 /**
@@ -31,6 +32,10 @@ final class Plugin {
 		self::$booted = true;
 
 		add_filter( 'wpmu_drop_tables', array( Lifecycle::class, 'drop_tables_on_site_delete' ), 10, 2 );
+
+		if ( is_admin() ) {
+			AdminScreen::register();
+		}
 
 		/**
 		 * Fires once the plugin has booted.

@@ -13,7 +13,10 @@ Give a support person a sign-in link for a set time, with a role, an expiry and 
 
 Performant Temporary Login is in development and not yet released.
 
+Under Users → Temporary Login, create a sign-in link for a role you hold: name, role, expiry and one use or until expiry. The link is shown once, with a Copy button, and every link is listed with its state.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
+* Users → Temporary Login: create a link, see it once, list all links.

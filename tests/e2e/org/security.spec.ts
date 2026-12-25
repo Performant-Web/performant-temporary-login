@@ -10,7 +10,7 @@ import { setPluginStatus } from '../utils/main-flow';
 // own nonce for an action (`nonce_for`).
 const REST: string[] = [];
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [];
+const ADMIN_POST: string[] = [ 'admin_post_perftl_create' ];
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string };
 
@@ -29,5 +29,16 @@ test.describe( 'Org pain suite: our entry points', () => {
 		expect( found.rest, 'REST routes of ours (add them to this spec)' ).toEqual( REST );
 		expect( found.ajax, 'admin-ajax actions of ours (add them to this spec)' ).toEqual( AJAX );
 		expect( found.admin_post, 'admin-post actions of ours (add them to this spec)' ).toEqual( ADMIN_POST );
+	} );
+
+	test( 'perftl_create refuses anonymous requests and a missing nonce', async ( { page, playwright, baseURL } ) => {
+		const form = { action: 'perftl_create', name: 'Refused', role: 'editor', expiry: '86400', uses: '1' };
+		const anonymous = await playwright.request.newContext( { baseURL: baseURL ?? undefined, storageState: { cookies: [], origins: [] } } );
+		const denied = await anonymous.post( '/wp-admin/admin-post.php', { form, maxRedirects: 0 } );
+		expect( denied.status(), 'anonymous' ).not.toBe( 200 );
+		await anonymous.dispose();
+
+		const noNonce = await page.request.post( '/wp-admin/admin-post.php', { form, maxRedirects: 0 } );
+		expect( noNonce.status(), 'administrator without a nonce' ).toBe( 403 );
 	} );
 } );

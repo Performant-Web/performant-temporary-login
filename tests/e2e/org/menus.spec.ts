@@ -8,7 +8,7 @@ const PLUGIN = 'performant-temporary-login/performant-temporary-login';
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+const OURS: Entry[] = [ { key: 'users.php → users.php?page=performant-temporary-login', label: 'Temporary Login' } ];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );

@@ -48,4 +48,17 @@ class NoTokenLeakTest extends LinkTestCase {
 			$this->assertStringNotContainsString( 't=', $error->get_error_message() );
 		}
 	}
+
+	public function test_screen_html_after_a_create_holds_no_secret() {
+		$admin  = $this->admin();
+		$result = ( new LinkFactory( $this->repo ) )->create( $admin, new CreateRequest( 'Helper', 'editor' ) );
+		parse_str( (string) wp_parse_url( $result['url'], PHP_URL_QUERY ), $query );
+		$secret = TokenService::parse( $query['t'] )['secret'];
+		wp_set_current_user( $admin->ID );
+		ob_start();
+		\Performant\TemporaryLogin\Admin\AdminScreen::render();
+		$html = (string) ob_get_clean();
+		$this->assertStringNotContainsString( $secret, $html );
+		$this->assertStringNotContainsString( 'action=perftl', $html );
+	}
 }

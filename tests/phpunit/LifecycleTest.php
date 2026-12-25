@@ -9,6 +9,7 @@ namespace Performant\TemporaryLogin\Tests;
 
 use Performant\TemporaryLogin\Lifecycle\Lifecycle;
 use Performant\TemporaryLogin\Lifecycle\Schema;
+use Performant\TemporaryLogin\Links\LinkRepository;
 use WP_UnitTestCase;
 use WPDieException;
 
@@ -93,6 +94,65 @@ class LifecycleTest extends WP_UnitTestCase {
 		foreach ( Schema::current_tables() as $table ) {
 			$this->assertSame( $table, $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) ); // phpcs:ignore WordPress.DB
 		}
+	}
+
+	/**
+	 * A temporary user with a marked link that expires at the given time.
+	 *
+	 * @param int  $expires_at Unix time the link expires.
+	 * @param bool $signed_in  Whether the user has a session open.
+	 * @return array{0:int,1:int,2:string} Link id, user id, session token ('' when not signed in).
+	 */
+	private function temp_user_with_link( int $expires_at, bool $signed_in = false ): array {
+		$repo    = new LinkRepository();
+		$creator = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$user    = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$link    = $repo->insert(
+			array(
+				'user_id'       => $user,
+				'creator_id'    => $creator,
+				'role'          => 'editor',
+				'token_hash'    => str_repeat( 'a', 64 ),
+				'created_at'    => time() - 60,
+				'expires_at'    => $expires_at,
+				'uses_allowed'  => 1,
+				'redirect_path' => '/wp-admin/',
+			)
+		);
+		add_user_meta( $user, LinkRepository::USER_META, $link, true );
+		$token = $signed_in ? \WP_Session_Tokens::get_instance( $user )->create( time() + HOUR_IN_SECONDS ) : '';
+		return array( $link, $user, $token );
+	}
+
+	public function test_deactivation_revokes_live_links_and_removes_their_users_and_keeps_rows() {
+		Lifecycle::activate( false );
+		$repo                               = new LinkRepository();
+		list( $first, $first_user, $token ) = $this->temp_user_with_link( time() + HOUR_IN_SECONDS, true );
+		list( $second, $second_user )       = $this->temp_user_with_link( time() + HOUR_IN_SECONDS );
+		list( $expired, $expired_user )     = $this->temp_user_with_link( time() - 10 );
+
+		Lifecycle::deactivate();
+
+		$this->assertSame( LinkRepository::STATE_REVOKED, $repo->find( $first )->state );
+		$this->assertSame( LinkRepository::STATE_REVOKED, $repo->find( $second )->state );
+		$this->assertSame( LinkRepository::STATE_ACTIVE, $repo->find( $expired )->state );
+		$this->assertFalse( get_userdata( $first_user ) );
+		$this->assertFalse( get_userdata( $second_user ) );
+		$this->assertNotFalse( get_userdata( $expired_user ) );
+		$this->assertFalse( \WP_Session_Tokens::get_instance( $first_user )->verify( $token ) );
+		$this->assertFalse( wp_next_scheduled( Lifecycle::CRON_HOOK ) );
+		$this->assertTrue( Lifecycle::tables_ok() );
+		$this->assertSame( 3, $repo->count() );
+	}
+
+	public function test_deactivation_without_tables_is_silent_and_clears_the_event() {
+		Lifecycle::activate( false );
+		$this->drop_all();
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', Lifecycle::CRON_HOOK );
+
+		Lifecycle::deactivate();
+
+		$this->assertFalse( wp_next_scheduled( Lifecycle::CRON_HOOK ) );
 	}
 
 	public function test_network_activation_is_refused_and_creates_nothing() {

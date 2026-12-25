@@ -7,6 +7,10 @@
 
 namespace Performant\TemporaryLogin\Lifecycle;
 
+use Performant\TemporaryLogin\Cleanup\UserRemover;
+use Performant\TemporaryLogin\Links\LinkRepository;
+use Performant\TemporaryLogin\Links\Revoker;
+
 /**
  * Creates and verifies the tables, runs the hourly event, and removes everything on uninstall.
  */
@@ -56,10 +60,22 @@ final class Lifecycle {
 	}
 
 	/**
-	 * Deactivation callback: stop the event, keep the tables, the option and every row (SPEC §14).
+	 * Deactivation callback: revoke every live link (removing its user), stop the event, and keep
+	 * the tables, the option and every row (SPEC §14). Without the tables there is nothing to revoke.
 	 */
 	public static function deactivate(): void {
+		if ( self::tables_ok() ) {
+			self::revoke_live_links();
+		}
 		wp_clear_scheduled_hook( self::CRON_HOOK );
+	}
+
+	/**
+	 * Revoke every live link. A user who cannot be removed stays on the list with its note.
+	 */
+	private static function revoke_live_links(): void {
+		$links = new LinkRepository();
+		( new Revoker( $links, new UserRemover( $links ) ) )->revoke_all();
 	}
 
 	/**

@@ -8,6 +8,8 @@
 namespace Performant\TemporaryLogin\Tests;
 
 use Performant\TemporaryLogin\Admin\CreateHandler;
+use Performant\TemporaryLogin\Admin\RevokeHandler;
+use Performant\TemporaryLogin\Links\LinkRepository;
 
 /**
  * The create handler, posted to the handler directly; redirects and wp_die are caught as exceptions.
@@ -119,5 +121,71 @@ class AdminPostTest extends LinkTestCase {
 		$this->assertStringContainsString( 'redirect:303:', $out );
 		$this->assertStringContainsString( 'perftl_error=duplicate', $out );
 		$this->assertSame( 1, $this->links() );
+	}
+
+	/**
+	 * Run a revoke handler.
+	 *
+	 * @param string $method  handle_one or handle_all.
+	 * @param string $action  Nonce action.
+	 * @param array  $data    Posted fields.
+	 * @param bool   $nonce   Whether to add a valid nonce.
+	 */
+	private function revoke_post( string $method, string $action, array $data = array(), bool $nonce = true ): string {
+		$post = $data;
+		if ( $nonce ) {
+			$post['_wpnonce'] = wp_create_nonce( $action );
+		}
+		$_POST    = $post; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$_REQUEST = $post;
+		try {
+			( new RevokeHandler() )->$method();
+		} catch ( \RuntimeException $e ) {
+			return $e->getMessage();
+		}
+		return 'none';
+	}
+
+	private function live_link(): int {
+		$user = self::factory()->user->create( array( 'role' => 'editor' ) );
+		return $this->make(
+			array(
+				'user_id'    => $user,
+				'creator_id' => 1,
+				'expires_at' => time() + DAY_IN_SECONDS,
+			)
+		);
+	}
+
+	public function test_revoke_ends_the_link_and_redirects() {
+		wp_set_current_user( $this->admin()->ID );
+		$id  = $this->live_link();
+		$out = $this->revoke_post( 'handle_one', 'perftl_revoke_' . $id, array( 'link_id' => (string) $id ) );
+		$this->assertStringContainsString( 'redirect:303:', $out );
+		$this->assertStringContainsString( 'perftl_notice=revoked', $out );
+		$this->assertSame( LinkRepository::STATE_REVOKED, $this->repo->find( $id )->state );
+		$again = $this->revoke_post( 'handle_one', 'perftl_revoke_' . $id, array( 'link_id' => (string) $id ) );
+		$this->assertStringContainsString( 'perftl_notice=not_live', $again );
+	}
+
+	public function test_revoke_all_counts_the_links() {
+		wp_set_current_user( $this->admin()->ID );
+		$this->live_link();
+		$this->live_link();
+		$out = $this->revoke_post( 'handle_all', 'perftl_revoke_all' );
+		$this->assertStringContainsString( 'perftl_notice=revoked_all', $out );
+		$this->assertStringContainsString( 'count=2', $out );
+		$this->assertSame( array(), $this->repo->live_ids() );
+	}
+
+	public function test_revoke_refuses_editor_and_wrong_nonce() {
+		$id = $this->live_link();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->assertStringStartsWith( 'die:403:', $this->revoke_post( 'handle_one', 'perftl_revoke_' . $id, array( 'link_id' => (string) $id ) ) );
+		$this->assertStringStartsWith( 'die:403:', $this->revoke_post( 'handle_all', 'perftl_revoke_all' ) );
+		wp_set_current_user( $this->admin()->ID );
+		$this->assertStringStartsWith( 'die:403:', $this->revoke_post( 'handle_one', 'wrong', array( 'link_id' => (string) $id ) ) );
+		$this->assertStringStartsWith( 'die:403:', $this->revoke_post( 'handle_all', 'x', array(), false ) );
+		$this->assertSame( LinkRepository::STATE_ACTIVE, $this->repo->find( $id )->state );
 	}
 }

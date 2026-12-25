@@ -170,6 +170,8 @@ All free.
 | Failed-attempt counters | transients, 15 minutes | — | yes |
 | Schema version | option `perftl_db_version`, autoload off | — | yes |
 
+Columns (v0.1, `Lifecycle::DB_VERSION = '1'`): links `id`, `user_id`, `creator_id` (BIGINT UNSIGNED), `role` (VARCHAR 100), `token_hash` (CHAR 64), `created_at`, `expires_at`, `last_used_at` (BIGINT UNSIGNED, UTC unix; `last_used_at` 0 = never), `uses_allowed` (INT UNSIGNED; 1 = once, 0 = until expiry), `uses_made` (INT UNSIGNED), `redirect_path` (VARCHAR 255), `state` (VARCHAR 10), `removal_note` (VARCHAR 255); keys `user_id`, `state_expires` (`state`, `expires_at`). Log `id`, `logged_at` (BIGINT UNSIGNED), `event` (VARCHAR 20), `link_id`, `creator_id` (BIGINT UNSIGNED), `address` (VARCHAR 45); keys `logged_at`, `link_id`. The version is written only after both tables are verified present.
+
 No settings page. Limits (14 days, 30 days, 5,000 rows) are constants; a constant may lower a limit, never raise it.
 
 **Token:** 32 bytes from `random_bytes`, base64url (43 characters), as `<link id>.<secret>`. Only `hash('sha256', secret)` is stored: the secret already has 256 bits of entropy, so a slow hash adds nothing. The row is found by id and compared with `hash_equals`.

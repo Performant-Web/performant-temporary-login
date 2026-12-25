@@ -8,6 +8,7 @@
 namespace Performant\TemporaryLogin\Admin;
 
 use Performant\TemporaryLogin\Lifecycle\Lifecycle;
+use Performant\TemporaryLogin\Links\LinkRepository;
 use Performant\TemporaryLogin\Roles\RoleGuard;
 
 /**
@@ -26,6 +27,7 @@ final class AdminScreen {
 		add_action( 'load-' . self::HOOK, array( self::class, 'on_load' ) );
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
 		CreateHandler::register();
+		RevokeHandler::register();
 	}
 
 	/**
@@ -78,6 +80,7 @@ final class AdminScreen {
 		}
 		self::form();
 		echo '<h2>' . esc_html__( 'Links', 'performant-temporary-login' ) . '</h2>';
+		self::revoke_all_form();
 		$table = new LinksTable();
 		$table->prepare_items();
 		$table->display();
@@ -89,6 +92,19 @@ final class AdminScreen {
 	 */
 	private static function notices(): void {
 		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- display of a code from our own redirect.
+		if ( ! empty( $_GET['perftl_notice'] ) ) {
+			$count = isset( $_GET['count'] ) ? absint( $_GET['count'] ) : 0;
+			$kind  = sanitize_key( wp_unslash( (string) $_GET['perftl_notice'] ) );
+			$info  = array(
+				'revoked'     => __( 'Link revoked.', 'performant-temporary-login' ),
+				/* translators: %d: number of links */
+				'revoked_all' => sprintf( _n( '%d link revoked.', '%d links revoked.', $count, 'performant-temporary-login' ), $count ),
+				'not_live'    => __( 'That link had already ended.', 'performant-temporary-login' ),
+			);
+			if ( isset( $info[ $kind ] ) ) {
+				echo '<div class="notice notice-' . ( 'not_live' === $kind ? 'warning' : 'success' ) . '" data-perftl-notice><p>' . esc_html( $info[ $kind ] ) . '</p></div>';
+			}
+		}
 		if ( empty( $_GET['perftl_error'] ) ) {
 			return;
 		}
@@ -112,6 +128,22 @@ final class AdminScreen {
 		$message  = $messages[ $code ] ?? __( 'The temporary login could not be created. Nothing was left behind.', 'performant-temporary-login' );
 		$class    = 'duplicate' === $code ? 'notice-warning' : 'notice-error';
 		echo '<div class="notice ' . esc_attr( $class ) . '" data-perftl-notice><p>' . esc_html( $message ) . '</p></div>';
+	}
+
+	/**
+	 * The Revoke all button, only when a link is live.
+	 */
+	private static function revoke_all_form(): void {
+		if ( ! ( new LinkRepository() )->live_ids() ) {
+			return;
+		}
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" data-perftl-confirm="<?php echo esc_attr__( 'Revoke every live link? Their users are signed out and removed now.', 'performant-temporary-login' ); ?>">
+			<?php wp_nonce_field( RevokeHandler::ACTION_ALL ); ?>
+			<input type="hidden" name="action" value="<?php echo esc_attr( RevokeHandler::ACTION_ALL ); ?>">
+			<button type="submit" class="button"><?php esc_html_e( 'Revoke all', 'performant-temporary-login' ); ?></button>
+		</form>
+		<?php
 	}
 
 	/**

@@ -141,9 +141,27 @@ final class LinksTable extends WP_List_Table {
 			case 'last':
 				return esc_html( $item->last_used_at > 0 ? $this->date( $item->last_used_at ) : __( 'Never', 'performant-temporary-login' ) );
 			case 'state':
-				return esc_html( $this->state( $item ) );
+				return esc_html( $this->state( $item ) ) . $this->revoke_form( $item );
 		}
 		return '';
+	}
+
+	/**
+	 * A Revoke button for a live link (active or used, not expired); empty otherwise.
+	 *
+	 * @param Link $link Link.
+	 */
+	private function revoke_form( Link $link ): string {
+		$live = in_array( $link->state, array( LinkRepository::STATE_ACTIVE, LinkRepository::STATE_USED ), true ) && $link->expires_at > time();
+		if ( ! $live ) {
+			return '';
+		}
+		$action = RevokeHandler::ACTION;
+		return '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline;margin-left:.5em">'
+			. wp_nonce_field( $action . '_' . $link->id, '_wpnonce', true, false )
+			. '<input type="hidden" name="action" value="' . esc_attr( $action ) . '">'
+			. '<input type="hidden" name="link_id" value="' . esc_attr( (string) $link->id ) . '">'
+			. '<button type="submit" class="button-link">' . esc_html__( 'Revoke', 'performant-temporary-login' ) . '</button></form>';
 	}
 
 	/**

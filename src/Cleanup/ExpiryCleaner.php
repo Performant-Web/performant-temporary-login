@@ -1,0 +1,69 @@
+<?php
+/**
+ * The hourly cleanup: expire ended links and remove their users.
+ *
+ * @package Performant\TemporaryLogin
+ */
+
+namespace Performant\TemporaryLogin\Cleanup;
+
+use Performant\TemporaryLogin\Lifecycle\Lifecycle;
+use Performant\TemporaryLogin\Links\LinkRepository;
+
+/**
+ * SPEC §8 F3, §6.4, §10. Access already ends without cron (SessionEnforcer); this only removes users.
+ */
+final class ExpiryCleaner {
+
+	public const BATCH_SIZE = 50;
+	public const TIME_LIMIT = 20;
+
+	/**
+	 * Constructor.
+	 *
+	 * @param LinkRepository $links   Link rows.
+	 * @param UserRemover    $remover Removes the temporary user.
+	 */
+	public function __construct(
+		private LinkRepository $links,
+		private UserRemover $remover
+	) {}
+
+	/**
+	 * Hook the cleanup to the hourly event.
+	 */
+	public static function register(): void {
+		add_action(
+			Lifecycle::CRON_HOOK,
+			static function (): void {
+				$links = new LinkRepository();
+				( new self( $links, new UserRemover( $links ) ) )->run();
+			}
+		);
+	}
+
+	/**
+	 * Handle up to 50 links, stopping before the next one once 20 seconds have passed.
+	 *
+	 * @param int|null $now UTC unix time; defaults to the current time.
+	 * @return int Number of links handled.
+	 */
+	public function run( ?int $now = null ): int {
+		$started = microtime( true );
+		$handled = 0;
+
+		foreach ( $this->links->due_for_cleanup( $now ?? time(), self::BATCH_SIZE ) as $link ) {
+			if ( $handled > 0 && microtime( true ) - $started >= self::TIME_LIMIT ) {
+				break;
+			}
+			if ( in_array( $link->state, array( LinkRepository::STATE_ACTIVE, LinkRepository::STATE_USED ), true ) ) {
+				$this->links->set_state( $link->id, LinkRepository::STATE_EXPIRED );
+				// Read again: UserRemover writes back the state of the link it is given.
+				$link = $this->links->find( $link->id ) ?? $link;
+			}
+			$this->remover->remove( $link );
+			++$handled;
+		}
+		return $handled;
+	}
+}

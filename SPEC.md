@@ -172,11 +172,11 @@ All free.
 
 Columns (v0.1, `Lifecycle::DB_VERSION = '1'`): links `id`, `user_id`, `creator_id` (BIGINT UNSIGNED), `role` (VARCHAR 100), `token_hash` (CHAR 64), `created_at`, `expires_at`, `last_used_at` (BIGINT UNSIGNED, UTC unix; `last_used_at` 0 = never), `uses_allowed` (INT UNSIGNED; 1 = once, 0 = until expiry), `uses_made` (INT UNSIGNED), `redirect_path` (VARCHAR 255), `state` (VARCHAR 10), `removal_note` (VARCHAR 255); keys `user_id`, `state_expires` (`state`, `expires_at`). Log `id`, `logged_at` (BIGINT UNSIGNED), `event` (VARCHAR 20), `link_id`, `creator_id` (BIGINT UNSIGNED), `address` (VARCHAR 45); keys `logged_at`, `link_id`. The version is written only after both tables are verified present.
 
-No settings page. Limits (14 days, 30 days, 5,000 rows) are constants; a constant may lower a limit, never raise it.
+No settings page. Limits (14 days, 30 days, 5,000 rows) are constants; a constant may lower a limit, never raise it. `PERFTL_MAX_EXPIRY_DAYS` (integer 1 to 13) lowers the 14-day expiry maximum; any other value is ignored.
 
 **Token:** 32 bytes from `random_bytes`, base64url (43 characters), as `<link id>.<secret>`. Only `hash('sha256', secret)` is stored: the secret already has 256 bits of entropy, so a slow hash adds nothing. The row is found by id and compared with `hash_equals`.
 
-**Hooks and REST:** no REST routes. Sign-in is `wp-login.php?action=perftl&t=<token>`. Admin POSTs use `admin-post.php` with a nonce and capability check. Filters for developers: `perftl_allowed_roles` (can only remove roles), `perftl_redirect_paths`. Action `perftl_link_used` carries the link id, never the token.
+**Hooks and REST:** no REST routes. Sign-in is `wp-login.php?action=perftl&t=<token>`. Admin POSTs use `admin-post.php` with a nonce and capability check. Filters for developers: `perftl_allowed_roles` (can only remove roles), `perftl_redirect_paths` (`apply_filters( 'perftl_redirect_paths', [ '/' ], $creator )`: a list of allowed path prefixes, default any path on this site; a link's redirect path must start with one). Action `perftl_link_used` carries the link id, never the token.
 
 **Admin UI:** one submenu under Users, "Temporary Login": list table (empty, loading, error states), a create form, a Log tab. Assets load only there.
 

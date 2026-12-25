@@ -38,6 +38,15 @@ abstract class LinkTestCase extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
+	/** A creator who passes the create_users check (super admin on multisite). */
+	protected function admin(): \WP_User {
+		$id = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		if ( is_multisite() ) {
+			grant_super_admin( $id );
+		}
+		return new \WP_User( $id );
+	}
+
 	protected function drop_tables(): void {
 		global $wpdb;
 		foreach ( Schema::current_tables() as $table ) {

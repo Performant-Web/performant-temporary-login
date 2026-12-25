@@ -174,6 +174,24 @@ final class UseLog {
 	}
 
 	/**
+	 * An event in plain words.
+	 *
+	 * @param string $event Event code.
+	 */
+	public static function label( string $event ): string {
+		return match ( $event ) {
+			self::CREATE        => __( 'Link created', 'performant-temporary-login' ),
+			self::USE           => __( 'Signed in', 'performant-temporary-login' ),
+			self::REFUSE        => __( 'Refused', 'performant-temporary-login' ),
+			self::REVOKE        => __( 'Revoked', 'performant-temporary-login' ),
+			self::EXPIRE        => __( 'Expired', 'performant-temporary-login' ),
+			self::REMOVE        => __( 'User removed', 'performant-temporary-login' ),
+			self::REMOVE_FAILED => __( 'User not removed', 'performant-temporary-login' ),
+			default             => $event,
+		};
+	}
+
+	/**
 	 * Whether the current request came over the web, so REMOTE_ADDR means something.
 	 */
 	public static function is_web_request(): bool {

@@ -31,3 +31,4 @@ So a chat or email preview can't use up a one-time link.
 * A temporary user, whatever their role, cannot add, edit, promote or delete users (their own profile included), make links, use application passwords, or sign in or reset with a password.
 * Revoke one link, or all of them, from the list; the temporary users are signed out and removed at once.
 * The log keeps each link's events for 30 days after the link ends, and at most 5,000 rows, oldest deleted first.
+* Privacy: Tools → Export Personal Data lists a creator's log rows; Erase Personal Data blanks their addresses and keeps the rows until retention ends them. Suggested privacy-policy text on Settings → Privacy.

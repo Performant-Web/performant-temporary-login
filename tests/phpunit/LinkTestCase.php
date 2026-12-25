@@ -73,4 +73,22 @@ abstract class LinkTestCase extends WP_UnitTestCase {
 			)
 		);
 	}
+
+	/**
+	 * A link row for an existing user and creator, with the user marker set.
+	 *
+	 * @param int $user    Temporary user id.
+	 * @param int $creator Creator id.
+	 * @return int Link id.
+	 */
+	protected function marked_link( int $user, int $creator ): int {
+		$link = $this->make(
+			array(
+				'user_id'    => $user,
+				'creator_id' => $creator,
+			)
+		);
+		add_user_meta( $user, LinkRepository::USER_META, $link, true );
+		return $link;
+	}
 }

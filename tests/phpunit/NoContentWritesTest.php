@@ -7,6 +7,7 @@
 
 namespace Performant\TemporaryLogin\Tests;
 
+use Performant\TemporaryLogin\Cleanup\UserRemover;
 use Performant\TemporaryLogin\Links\CreateRequest;
 use Performant\TemporaryLogin\Links\LinkFactory;
 
@@ -39,5 +40,23 @@ class NoContentWritesTest extends LinkTestCase {
 		$result = ( new LinkFactory( $this->repo ) )->create( $admin, new CreateRequest( 'Helper', 'editor' ) );
 		$this->assertIsArray( $result );
 		$this->assertSame( $before, $this->checksum() );
+	}
+
+	public function test_removal_changes_only_reassigned_post_authors() {
+		$creator = $this->admin();
+		$user    = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$link    = $this->marked_link( $user, $creator->ID );
+		$post    = self::factory()->post->create( array( 'post_author' => $user ) );
+		$before  = $this->checksum();
+
+		$this->assertTrue( ( new UserRemover( $this->repo ) )->remove( $this->repo->find( $link ) ) );
+
+		$after = $this->checksum();
+		foreach ( $before[0] as $i => $row ) {
+			if ( (int) $row['ID'] === $post ) {
+				$before[0][ $i ]['post_author'] = (string) $creator->ID;
+			}
+		}
+		$this->assertEquals( $before, $after );
 	}
 }

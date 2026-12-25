@@ -249,4 +249,60 @@ class LoginEndpointTest extends LinkTestCase {
 		$this->run_request( 'POST', $token, $id );
 		$this->assertLessThanOrEqual( 12, $wpdb->num_queries - $before );
 	}
+
+	/**
+	 * Log rows, oldest first.
+	 *
+	 * @return array<int,array<string,string>>
+	 */
+	private function log_rows(): array {
+		global $wpdb;
+		$table = \Performant\TemporaryLogin\Lifecycle\Schema::current_tables()['log'];
+		return $wpdb->get_results( "SELECT * FROM {$table} WHERE event <> 'create' ORDER BY id", ARRAY_A ); // phpcs:ignore WordPress.DB
+	}
+
+	public function test_sign_in_logs_one_use_row() {
+		list( $id, , $token, $creator ) = $this->link();
+		$this->run_request( 'POST', $token, $id );
+		$rows = $this->log_rows();
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 'use', $rows[0]['event'] );
+		$this->assertSame( (string) $id, $rows[0]['link_id'] );
+		$this->assertSame( (string) $creator->ID, $rows[0]['creator_id'] );
+		$this->assertSame( '203.0.113.9', $rows[0]['address'] );
+	}
+
+	public function test_wrong_secret_logs_a_refuse_row_with_the_link() {
+		list( $id, , $token, $creator ) = $this->link();
+		$this->reject( $id . '.' . str_repeat( 'a', 43 ) );
+		$rows = $this->log_rows();
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 'refuse', $rows[0]['event'] );
+		$this->assertSame( (string) $id, $rows[0]['link_id'] );
+		$this->assertSame( (string) $creator->ID, $rows[0]['creator_id'] );
+		$this->assertSame( '203.0.113.9', $rows[0]['address'] );
+	}
+
+	public function test_unknown_link_logs_refuse_with_zero_ids() {
+		$this->reject( 'junk' );
+		$rows = $this->log_rows();
+		$this->assertCount( 1, $rows );
+		$this->assertSame( array( 'refuse', '0', '0' ), array( $rows[0]['event'], $rows[0]['link_id'], $rows[0]['creator_id'] ) );
+	}
+
+	public function test_used_link_logs_a_refuse_row() {
+		list( $id, , $token ) = $this->link();
+		$this->run_request( 'POST', $token, $id );
+		$this->reject( $token );
+		$this->assertSame( array( 'use', 'refuse' ), array_column( $this->log_rows(), 'event' ) );
+	}
+
+	public function test_a_429_logs_nothing() {
+		for ( $i = 0; $i < RateLimiter::LIMIT; $i++ ) {
+			$this->reject( 'junk' );
+		}
+		$before = count( $this->log_rows() );
+		$this->assertSame( 429, $this->reject( 'junk' )[0] );
+		$this->assertCount( $before, $this->log_rows() );
+	}
 }

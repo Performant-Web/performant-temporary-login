@@ -9,6 +9,7 @@ namespace Performant\TemporaryLogin\Cleanup;
 
 use Performant\TemporaryLogin\Links\Link;
 use Performant\TemporaryLogin\Links\LinkRepository;
+use Performant\TemporaryLogin\Log\UseLog;
 use WP_Error;
 use WP_Session_Tokens;
 use WP_User;
@@ -56,6 +57,7 @@ final class UserRemover {
 		}
 
 		$this->links->set_state( $link->id, $link->state, '' );
+		UseLog::write( UseLog::REMOVE, $link->id, $link->creator_id, UseLog::is_web_request() );
 		return true;
 	}
 
@@ -129,6 +131,7 @@ final class UserRemover {
 	private function failed( Link $link, string $note ): WP_Error {
 		$note = substr( $note, 0, 255 );
 		$this->links->set_state( $link->id, $link->state, $note );
+		UseLog::write( UseLog::REMOVE_FAILED, $link->id, $link->creator_id, UseLog::is_web_request() );
 		return new WP_Error( 'perftl_remove_failed', $note );
 	}
 }

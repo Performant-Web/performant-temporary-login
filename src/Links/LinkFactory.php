@@ -7,6 +7,7 @@
 
 namespace Performant\TemporaryLogin\Links;
 
+use Performant\TemporaryLogin\Log\UseLog;
 use Performant\TemporaryLogin\Roles\RoleGuard;
 use Performant\TemporaryLogin\Token\TokenService;
 use WP_Error;
@@ -170,6 +171,7 @@ final class LinkFactory {
 			return $this->undo( $user_id, $link_id );
 		}
 		( new WP_User( $user_id ) )->set_role( $request->role );
+		UseLog::write( UseLog::CREATE, $link_id, $creator->ID, UseLog::is_web_request() );
 
 		return array(
 			'link_id' => $link_id,

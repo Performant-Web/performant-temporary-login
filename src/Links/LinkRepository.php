@@ -170,6 +170,21 @@ final class LinkRepository {
 	}
 
 	/**
+	 * Ids of links that are active or used and not yet expired, oldest first.
+	 *
+	 * @param int|null $now UTC unix time; defaults to the current time.
+	 * @return int[]
+	 */
+	public function live_ids( ?int $now = null ): array {
+		global $wpdb;
+		$now      = $now ?? time();
+		$previous = $wpdb->suppress_errors( true );
+		$ids      = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM %i WHERE state IN ( 'active', 'used' ) AND expires_at > %d ORDER BY id ASC", $this->table(), $now ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$wpdb->suppress_errors( $previous );
+		return array_map( 'intval', is_array( $ids ) ? $ids : array() );
+	}
+
+	/**
 	 * The links table name for the current site.
 	 *
 	 * @return string

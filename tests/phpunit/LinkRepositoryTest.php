@@ -81,6 +81,22 @@ class LinkRepositoryTest extends LinkTestCase {
 		$this->assertGreaterThan( 0, $a );
 	}
 
+	public function test_live_ids_are_active_or_used_unexpired_in_id_order() {
+		$first = $this->make( array( 'user_id' => 1 ) );
+		$used  = $this->make( array( 'user_id' => 2 ) );
+		$this->make(
+			array(
+				'user_id'    => 3,
+				'expires_at' => 1500,
+			)
+		);
+		$this->make( array( 'user_id' => 4 ) );
+		$this->repo->set_state( $used, LinkRepository::STATE_USED );
+		$this->repo->set_state( $this->make( array( 'user_id' => 5 ) ), LinkRepository::STATE_REVOKED );
+
+		$this->assertSame( array( $first, $used, $first + 3 ), $this->repo->live_ids( 2000 ) );
+	}
+
 	public function test_missing_table_gives_empty_values_and_no_db_error() {
 		global $wpdb;
 		$this->drop_tables();

@@ -43,10 +43,43 @@ class AdminScreenTest extends LinkTestCase {
 		$this->assertStringContainsString( 'No temporary links yet', $html );
 	}
 
+	/**
+	 * Creates $n links, each for a real user named "Link 01" … "Link NN", inserted in that order.
+	 *
+	 * @param int $n How many links to create.
+	 */
+	private function fill_named( int $n ): void {
+		for ( $i = 1; $i <= $n; $i++ ) {
+			$user_id = self::factory()->user->create(
+				array(
+					'role'         => 'editor',
+					'display_name' => sprintf( 'Link %02d', $i ),
+				)
+			);
+			$this->make(
+				array(
+					'user_id'    => $user_id,
+					'created_at' => time(),
+					'expires_at' => time() + 3600,
+				)
+			);
+		}
+	}
+
 	public function test_page_one_lists_twenty_newest_first_without_tokens() {
-		$this->fill( 25 );
+		$this->fill_named( 25 );
 		$html = $this->render();
-		$this->assertSame( 20, substr_count( $html, 'User removed' ) );
+		$this->assertSame( 0, substr_count( $html, 'User removed' ), 'every row on page 1 resolves to its user' );
+		$position = 0;
+		for ( $i = 25; $i >= 6; $i-- ) {
+			$found = strpos( $html, sprintf( 'Link %02d', $i ) );
+			$this->assertNotFalse( $found, sprintf( 'Link %02d is on page 1', $i ) );
+			$this->assertGreaterThan( $position, $found, sprintf( 'Link %02d comes after the newer links', $i ) );
+			$position = $found;
+		}
+		for ( $i = 1; $i <= 5; $i++ ) {
+			$this->assertStringNotContainsString( sprintf( 'Link %02d', $i ), $html, sprintf( 'Link %02d is on page 2', $i ) );
+		}
 		$this->assertStringNotContainsString( str_repeat( 'a', 64 ), $html );
 		$this->assertStringNotContainsString( 'action=perftl', $html );
 	}

@@ -8,6 +8,7 @@
 namespace Performant\TemporaryLogin\Log;
 
 use Performant\TemporaryLogin\Lifecycle\Schema;
+use Performant\TemporaryLogin\Links\LinkRepository;
 
 /**
  * A row holds the event, the link id, the creator id and the address. Never the token, the secret,
@@ -23,6 +24,101 @@ final class UseLog {
 	public const REMOVE        = 'remove';
 	public const REMOVE_FAILED = 'remove_failed';
 
+	// SPEC §7, §9: fixed, no setting raises them.
+	public const RETENTION_DAYS = 30;
+	public const MAX_ROWS       = 5000;
+
+	// Our own table. Pruning must read the rows as they are now, so caching would be wrong.
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery
+	/**
+	 * Delete rows for links that ended more than 30 days ago and refusals older than 30 days, then
+	 * the oldest rows while more than 5,000 remain (SPEC §8 F5).
+	 *
+	 * @param int $now UTC unix time.
+	 * @return int Rows deleted.
+	 */
+	public static function prune( int $now ): int {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$deleted    = self::prune_ended( $now ) + self::prune_over_cap();
+		$wpdb->suppress_errors( $suppressed );
+		return $deleted;
+	}
+
+	/**
+	 * Delete unknown-link refusals past retention, and every row of each link that has ended.
+	 *
+	 * @param int $now UTC unix time.
+	 * @return int Rows deleted.
+	 */
+	private static function prune_ended( int $now ): int {
+		global $wpdb;
+		$log     = Schema::current_tables()['log'];
+		$cutoff  = $now - self::RETENTION_DAYS * DAY_IN_SECONDS;
+		$deleted = (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE link_id = 0 AND logged_at < %d', $log, $cutoff ) );
+		foreach ( self::ended_link_ids( $now, $cutoff ) as $link_id ) {
+			$deleted += (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE link_id = %d', $log, $link_id ) );
+		}
+		return $deleted;
+	}
+
+	/**
+	 * Link ids whose newest row is older than the cutoff and that are not live.
+	 *
+	 * @param int $now    UTC unix time.
+	 * @param int $cutoff Rows logged before this are past retention.
+	 * @return int[]
+	 */
+	private static function ended_link_ids( int $now, int $cutoff ): array {
+		global $wpdb;
+		$log   = Schema::current_tables()['log'];
+		$stale = $wpdb->get_col( $wpdb->prepare( 'SELECT link_id FROM %i WHERE link_id > 0 GROUP BY link_id HAVING MAX(logged_at) < %d', $log, $cutoff ) );
+		return array_values(
+			array_filter(
+				array_map( 'intval', $stale ),
+				fn( int $link_id ): bool => ! self::is_live( $link_id, $now )
+			)
+		);
+	}
+
+	/**
+	 * A link is live when its row is still active or used and its expiry is in the future. A missing row is not live.
+	 *
+	 * @param int $link_id Link id.
+	 * @param int $now     UTC unix time.
+	 */
+	private static function is_live( int $link_id, int $now ): bool {
+		global $wpdb;
+		$links = Schema::current_tables()['links'];
+		return null !== $wpdb->get_var(
+			$wpdb->prepare(
+				'SELECT id FROM %i WHERE id = %d AND state IN (%s, %s) AND expires_at > %d',
+				$links,
+				$link_id,
+				LinkRepository::STATE_ACTIVE,
+				LinkRepository::STATE_USED,
+				$now
+			)
+		);
+	}
+
+	/**
+	 * Delete the oldest rows, by time then id, while more than MAX_ROWS remain.
+	 *
+	 * @return int Rows deleted.
+	 */
+	private static function prune_over_cap(): int {
+		global $wpdb;
+		$log    = Schema::current_tables()['log'];
+		$total  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $log ) );
+		$excess = $total - self::MAX_ROWS;
+		if ( $excess <= 0 ) {
+			return 0;
+		}
+		return (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i ORDER BY logged_at ASC, id ASC LIMIT %d', $log, $excess ) );
+	}
+
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery
 	/**
 	 * Add one row. Quiet when the table is missing: logging never blocks the action being logged.
 	 *

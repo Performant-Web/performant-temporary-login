@@ -8,6 +8,7 @@
 namespace Performant\TemporaryLogin\Links;
 
 use Performant\TemporaryLogin\Cleanup\UserRemover;
+use Performant\TemporaryLogin\Log\UseLog;
 use WP_Error;
 
 /**
@@ -47,6 +48,8 @@ final class Revoker {
 		if ( ! $this->links->set_state( $link->id, LinkRepository::STATE_REVOKED ) ) {
 			return new WP_Error( 'perftl_revoke_failed', __( 'The link could not be revoked.', 'performant-temporary-login' ) );
 		}
+
+		UseLog::write( UseLog::REVOKE, $link->id, $link->creator_id, UseLog::is_web_request() );
 
 		$revoked = $this->links->find( $link->id );
 		if ( null !== $revoked ) {

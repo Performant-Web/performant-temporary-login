@@ -9,6 +9,7 @@ namespace Performant\TemporaryLogin\Login;
 
 use Performant\TemporaryLogin\Links\Link;
 use Performant\TemporaryLogin\Links\LinkRepository;
+use Performant\TemporaryLogin\Log\UseLog;
 use Performant\TemporaryLogin\Roles\RoleGuard;
 use Performant\TemporaryLogin\Token\TokenService;
 
@@ -33,6 +34,20 @@ final class LoginEndpoint {
 	 * @var RateLimiter
 	 */
 	private RateLimiter $limiter;
+
+	/**
+	 * Id of the link the request named, even when it was refused; 0 when none. For the log.
+	 *
+	 * @var int
+	 */
+	private int $seen_link = 0;
+
+	/**
+	 * Creator of that link; 0 when none.
+	 *
+	 * @var int
+	 */
+	private int $seen_creator = 0;
 
 	/**
 	 * Sends one header line; injected so tests can read the headers.
@@ -116,6 +131,9 @@ final class LoginEndpoint {
 		$parsed = TokenService::parse( $token );
 		$link   = null === $parsed ? null : $this->repo->find( $parsed['id'] );
 
+		$this->seen_link    = null === $link ? 0 : $link->id;
+		$this->seen_creator = null === $link ? 0 : $link->creator_id;
+
 		// An unknown id or malformed token still does the same hashing work as a wrong secret.
 		$proven = TokenService::matches( null === $parsed ? '' : $parsed['secret'], null === $link ? TokenService::DUMMY_HASH : $link->token_hash );
 		if ( null === $link || ! $proven ) {
@@ -177,6 +195,8 @@ final class LoginEndpoint {
 		 *
 		 * @param int $link_id The link row id.
 		 */
+		UseLog::write( UseLog::USE, $link->id, $link->creator_id, true );
+
 		do_action( 'perftl_link_used', $link->id );
 
 		wp_safe_redirect( $this->target( $link ), 303 );
@@ -246,6 +266,7 @@ final class LoginEndpoint {
 	 * @param string $message What to tell the visitor.
 	 */
 	private function refuse( string $message ): void {
+		UseLog::write( UseLog::REFUSE, $this->seen_link, $this->seen_creator, true );
 		$this->limiter->record_refusal( RateLimiter::address() );
 		$this->page( 403, $message );
 	}

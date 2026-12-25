@@ -61,4 +61,20 @@ class NoTokenLeakTest extends LinkTestCase {
 		$this->assertStringNotContainsString( $secret, $html );
 		$this->assertStringNotContainsString( 'action=perftl', $html );
 	}
+
+	public function test_log_rows_after_create_sign_in_and_refusal_hold_no_secret_or_token() {
+		global $wpdb;
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+		$result                 = ( new LinkFactory( $this->repo ) )->create( $this->admin(), new CreateRequest( 'Helper', 'editor' ) );
+		parse_str( (string) wp_parse_url( $result['url'], PHP_URL_QUERY ), $query );
+		$token  = $query['t'];
+		$secret = TokenService::parse( $token )['secret'];
+		\Performant\TemporaryLogin\Log\UseLog::write( 'use', $result['link_id'], 1, true );
+		\Performant\TemporaryLogin\Log\UseLog::write( 'refuse', $result['link_id'], 1, true );
+		$table = Schema::current_tables()['log'];
+		$dump  = (string) wp_json_encode( $wpdb->get_results( "SELECT * FROM {$table}", ARRAY_A ) ); // phpcs:ignore WordPress.DB
+		$this->assertStringNotContainsString( $secret, $dump );
+		$this->assertStringNotContainsString( $token, $dump );
+		unset( $_SERVER['REMOTE_ADDR'] );
+	}
 }

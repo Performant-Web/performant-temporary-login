@@ -9,6 +9,7 @@ namespace Performant\TemporaryLogin\Cleanup;
 
 use Performant\TemporaryLogin\Lifecycle\Lifecycle;
 use Performant\TemporaryLogin\Links\LinkRepository;
+use Performant\TemporaryLogin\Log\UseLog;
 
 /**
  * SPEC §8 F3, §6.4, §10. Access already ends without cron (SessionEnforcer); this only removes users.
@@ -58,6 +59,7 @@ final class ExpiryCleaner {
 			}
 			if ( in_array( $link->state, array( LinkRepository::STATE_ACTIVE, LinkRepository::STATE_USED ), true ) ) {
 				$this->links->set_state( $link->id, LinkRepository::STATE_EXPIRED );
+				UseLog::write( UseLog::EXPIRE, $link->id, $link->creator_id, false );
 				// Read again: UserRemover writes back the state of the link it is given.
 				$link = $this->links->find( $link->id ) ?? $link;
 			}

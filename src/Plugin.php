@@ -9,6 +9,7 @@ namespace Performant\TemporaryLogin;
 
 use Performant\TemporaryLogin\Admin\AdminScreen;
 use Performant\TemporaryLogin\Lifecycle\Lifecycle;
+use Performant\TemporaryLogin\Login\LoginEndpoint;
 
 /**
  * Wires the components together on plugins_loaded. Components are added as they're built (SPEC §9, ROADMAP).
@@ -32,6 +33,8 @@ final class Plugin {
 		self::$booted = true;
 
 		add_filter( 'wpmu_drop_tables', array( Lifecycle::class, 'drop_tables_on_site_delete' ), 10, 2 );
+
+		LoginEndpoint::register();
 
 		if ( is_admin() ) {
 			AdminScreen::register();

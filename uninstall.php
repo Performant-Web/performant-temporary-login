@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall. Nothing is stored yet; each component that stores data adds its cleanup here (SPEC §14).
+ * Uninstall. Removes the tables, option, transients and event (SPEC §14); the work is in Lifecycle::uninstall().
  *
  * @package Performant\TemporaryLogin
  */
@@ -10,3 +10,7 @@
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
+
+require_once __DIR__ . '/src/Autoloader.php';
+Performant\TemporaryLogin\Autoloader::register( __DIR__ . '/src' );
+Performant\TemporaryLogin\Lifecycle\Lifecycle::uninstall();

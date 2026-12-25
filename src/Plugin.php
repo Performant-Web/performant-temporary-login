@@ -7,6 +7,8 @@
 
 namespace Performant\TemporaryLogin;
 
+use Performant\TemporaryLogin\Lifecycle\Lifecycle;
+
 /**
  * Wires the components together on plugins_loaded. Components are added as they're built (SPEC §9, ROADMAP).
  */
@@ -27,6 +29,8 @@ final class Plugin {
 			return;
 		}
 		self::$booted = true;
+
+		add_filter( 'wpmu_drop_tables', array( Lifecycle::class, 'drop_tables_on_site_delete' ), 10, 2 );
 
 		/**
 		 * Fires once the plugin has booted.

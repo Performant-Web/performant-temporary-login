@@ -1,0 +1,12 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "Give a support person a sign-in link for a set time, with a role, an expiry and a log. Revoke it at once. No password is shared.",
+	"homepage": "https://performantweb.com/plugins/temporary-login",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"temporary-login",
+		"login",
+		"support-access"
+	]
+}

@@ -11,11 +11,29 @@ Give a support person a sign-in link for a set time, with a role, an expiry and 
 
 == Description ==
 
-Performant Temporary Login is in development and not yet released.
+Performant Temporary Login gives someone a sign-in link for a set time, with a role you choose, an expiry and a log. You can revoke the link at once. No password is shared.
 
-Under Users → Temporary Login, create a sign-in link for a role you hold: name, role, expiry and one use or until expiry. The link is shown once, with a Copy button, and every link is listed with its state.
+Under Users → Temporary Login, create a sign-in link for a role you hold: name, role, expiry and one use or until expiry. Expiry is between 1 hour and 14 days. The link is shown once, with a Copy button, and every link is listed with its state. Opening the link shows a confirm page; pressing Sign in uses the link and signs the temporary user in.
 
 WP-CLI does the same with three commands: `wp performant-temporary-login create` (prints the link once), `list` and `revoke`. Run them with `--user=<an administrator>`.
+
+**What you see as the owner.** Every live link on one screen, with who it is for, its role, expiry and uses. Revoke ends one link at once; Revoke all ends them all. The Log tab shows every create, sign-in, refusal, revoke and expiry, newest first. Site Health reports any temporary user that could not be removed.
+
+**Security, in short.**
+
+* Only a hash of the link is stored. The link is shown once and cannot be recovered; lose it and make another.
+* The expiry is checked on every request, not only at sign-in. Deactivating the plugin ends every link.
+* A role is never above the role of the person who made the link. Administrator needs a tick-box and is never preselected.
+* A temporary user cannot manage users, make links, use application passwords or sign in with a password.
+
+**What it does not protect against.**
+
+* A compromised administrator account, which can make an Administrator link.
+* A host that logs full URLs, including the one the temporary user opens.
+* A link pasted into a public place before it is used.
+* A temporary user with a role that can do harm, doing it. The log shows sign-ins and refusals, not every action.
+
+**No data leaves your site. The plugin makes no outside requests.**
 
 == Frequently Asked Questions ==
 
@@ -23,9 +41,65 @@ WP-CLI does the same with three commands: `wp performant-temporary-login create`
 
 So a chat or email preview can't use up a one-time link.
 
+= This link is not valid. =
+
+The link is unknown, wrong or incomplete. Check that you copied all of it, or ask the person who sent it for a new one.
+
+= This link has expired. =
+
+The link passed its expiry time. Ask the person who sent it for a new one.
+
+= This link was revoked. =
+
+Someone ended the link on purpose. Ask the person who sent it for a new one.
+
+= This link was already used. =
+
+A one-use link has already been opened and signed in. Ask the person who sent it for a new one.
+
+= This link can no longer be used. =
+
+The person who made the link lost the capabilities of its role, or was deleted. Ask an administrator to make a new link.
+
+= Too many attempts. Try again in a few minutes. =
+
+Ten refused attempts came from one address within 15 minutes, so that address is blocked for a while. Wait a few minutes, then try again.
+
+= This page has expired. Open the link again. =
+
+The confirm page was open too long before pressing Sign in. Open the link again from the start.
+
+= Tick the box to confirm a link with the Administrator role. =
+
+A link for the Administrator role needs the tick-box on the creation screen. It is never ticked for you, so tick it on purpose.
+
+= The redirect must be a path on this site, such as /wp-admin/. =
+
+The page to open after sign-in must be a path on this site. Enter a path that starts with /, not a full address on another site.
+
+= My two-factor plugin is skipped. =
+
+Signing in with a temporary link skips any second sign-in step by design. A plugin that blocks the `perftl` action also blocks the link.
+
+= Does it work with page caching? =
+
+Yes. The link opens on `wp-login.php` with `no-store`, so a caching layer should not keep it.
+
+= Multisite? =
+
+Performant Temporary Login works per site. Activate it on each site instead of the whole network.
+
 = How do I get help? =
 
 Open Users → Temporary Login → Diagnostics, press Copy diagnostics and paste it into your support request.
+
+== For developers ==
+
+* `PERFTL_MAX_EXPIRY_DAYS` (in wp-config.php): a whole number from 1 to 13 that lowers the 14-day maximum. It never raises it.
+* Filter `perftl_allowed_roles` ( $roles, $creator ): can only remove roles from the list offered. It cannot add one the creator does not hold.
+* Filter `perftl_redirect_paths` ( $prefixes, $creator ): the path prefixes a redirect may start with. The default is `/`.
+* Filter `perftl_remote_address` ( $address ): for a site behind a reverse proxy, return the real visitor address. It must return a valid IP address.
+* Action `perftl_link_used` ( $link_id ): runs when a link is used. It gets the link's id, never the token.
 
 == Changelog ==
 

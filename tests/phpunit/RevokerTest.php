@@ -8,8 +8,12 @@
 namespace Performant\TemporaryLogin\Tests;
 
 use Performant\TemporaryLogin\Cleanup\UserRemover;
+use Performant\TemporaryLogin\Links\CreateRequest;
+use Performant\TemporaryLogin\Links\LinkFactory;
 use Performant\TemporaryLogin\Links\LinkRepository;
 use Performant\TemporaryLogin\Links\Revoker;
+use Performant\TemporaryLogin\Login\LoginEndpoint;
+use Performant\TemporaryLogin\Session\SessionEnforcer;
 
 /**
  * Revoking one link, or every live link.
@@ -18,6 +22,80 @@ class RevokerTest extends LinkTestCase {
 
 	private function revoker(): Revoker {
 		return new Revoker( $this->repo, new UserRemover( $this->repo ) );
+	}
+
+	public function tear_down() {
+		delete_transient( 'perftl_rl_' . substr( hash( 'sha256', '203.0.113.9' ), 0, 32 ) );
+		$_GET = array();
+		unset( $_SERVER['REMOTE_ADDR'], $_SERVER['REQUEST_METHOD'] );
+		parent::tear_down();
+	}
+
+	/**
+	 * A live temporary user whose removal fails: no administrator is left to take their posts, so the
+	 * user row stays and a later check can still see the user.
+	 *
+	 * @return array{0:int,1:int} Link id, user id.
+	 */
+	private function live_temp_user_without_heir(): array {
+		$user = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$link = $this->make(
+			array(
+				'user_id'    => $user,
+				'creator_id' => 999999,
+				'expires_at' => time() + HOUR_IN_SECONDS,
+			)
+		);
+		add_user_meta( $user, LinkRepository::USER_META, $link, true );
+		$admins = get_users(
+			array(
+				'role'   => 'administrator',
+				'fields' => 'ID',
+			)
+		);
+		foreach ( $admins as $admin ) {
+			( new \WP_User( $admin ) )->set_role( 'subscriber' );
+		}
+		return array( $link, $user );
+	}
+
+	public function test_revoked_link_signs_its_user_out_on_the_next_current_user_check() {
+		list( $link, $user ) = $this->live_temp_user_without_heir();
+		$token               = \WP_Session_Tokens::get_instance( $user )->create( time() + HOUR_IN_SECONDS );
+
+		$this->assertTrue( $this->revoker()->revoke( $link ) );
+
+		$this->assertSame( 0, ( new SessionEnforcer( $this->repo ) )->filter_current_user( $user ) );
+		$this->assertEmpty( \WP_Session_Tokens::get_instance( $user )->get( $token ) );
+	}
+
+	public function test_revoked_link_is_refused_at_the_login_endpoint() {
+		$_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+		$created                = ( new LinkFactory( $this->repo ) )->create( $this->admin(), new CreateRequest( 'Helper', 'editor', DAY_IN_SECONDS, 1, '', false ) );
+		$this->assertIsArray( $created );
+		parse_str( (string) wp_parse_url( $created['url'], PHP_URL_QUERY ), $query );
+
+		$this->assertTrue( $this->revoker()->revoke( $created['link_id'] ) );
+
+		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$_GET['t']                 = $query['t'];
+		$endpoint                  = new LoginEndpoint(
+			$this->repo,
+			null,
+			static function (): void {},
+			static function (): void {
+				throw new \RuntimeException( 'terminated' );
+			}
+		);
+		ob_start();
+		try {
+			$endpoint->handle();
+		} catch ( \RuntimeException $e ) {
+			unset( $e );
+		}
+		$body = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'This link was revoked.', $body );
 	}
 
 	/**

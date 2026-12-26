@@ -55,7 +55,7 @@ class LoginEndpointTest extends LinkTestCase {
 		delete_transient( 'perftl_rl_' . substr( hash( 'sha256', '203.0.113.9' ), 0, 32 ) );
 		$_GET  = array();
 		$_POST = array();
-		unset( $_SERVER['REMOTE_ADDR'], $_SERVER['REQUEST_METHOD'] );
+		unset( $_SERVER['REMOTE_ADDR'], $_SERVER['REQUEST_METHOD'], $_COOKIE[ LOGGED_IN_COOKIE ] );
 		wp_set_current_user( 0 );
 		parent::tear_down();
 	}
@@ -295,6 +295,48 @@ class LoginEndpointTest extends LinkTestCase {
 		$this->run_request( 'POST', $token, $id );
 		$this->reject( $token );
 		$this->assertSame( array( 'use', 'refuse' ), array_column( $this->log_rows(), 'event' ) );
+	}
+
+	/**
+	 * Sign a user in on this request with a real session token and auth cookie.
+	 *
+	 * @param \WP_User $user The user.
+	 * @return string The session token.
+	 */
+	private function sign_in_as( \WP_User $user ): string {
+		$expiration                   = time() + DAY_IN_SECONDS;
+		$token                        = \WP_Session_Tokens::get_instance( $user->ID )->create( $expiration );
+		$_COOKIE[ LOGGED_IN_COOKIE ] = wp_generate_auth_cookie( $user->ID, $expiration, 'logged_in', $token );
+		wp_set_current_user( $user->ID );
+		return $token;
+	}
+
+	public function test_confirm_page_says_a_signed_in_user_will_be_signed_out() {
+		list( , , $token )    = $this->link();
+		$administrator        = $this->admin();
+		$this->sign_in_as( $administrator );
+		list( $status, $body ) = $this->run_request( 'GET', $token );
+		$this->assertSame( 200, $status );
+		$this->assertStringContainsString(
+			'You are signed in as ' . esc_html( $administrator->display_name ) . '. Continuing signs you out of that account first.',
+			$body
+		);
+	}
+
+	public function test_post_ends_the_other_session_and_signs_in_the_temporary_user() {
+		list( $id, $user_id, $token ) = $this->link();
+		$administrator                = $this->admin();
+		$other_token                  = $this->sign_in_as( $administrator );
+		$this->run_request( 'POST', $token, $id );
+		$this->assertEmpty( \WP_Session_Tokens::get_instance( $administrator->ID )->get( $other_token ) );
+		$this->assertSame( $user_id, get_current_user_id() );
+		$this->assertSame( 1, $this->repo->find( $id )->uses_made );
+	}
+
+	public function test_confirm_page_has_no_signed_out_notice_when_nobody_is_signed_in() {
+		list( , , $token )     = $this->link();
+		list( , $body )        = $this->run_request( 'GET', $token );
+		$this->assertStringNotContainsString( 'Continuing signs you out', $body );
 	}
 
 	public function test_a_429_logs_nothing() {

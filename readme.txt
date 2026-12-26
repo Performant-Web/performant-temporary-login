@@ -27,6 +27,7 @@ So a chat or email preview can't use up a one-time link.
 
 = 0.1.0 =
 * In development.
+* Every hour, links past their expiry end and their temporary users are removed; a user that could not be removed is shown in the list with the reason.
 * Users → Temporary Login: create a link, see it once, list all links.
 * Log tab: every create, sign-in, refusal, revoke, expiry and removal, newest first, 50 to a page.
 * Opening a link shows a confirm page; pressing Sign in uses the link and signs the temporary user in.

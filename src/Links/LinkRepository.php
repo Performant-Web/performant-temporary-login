@@ -216,17 +216,22 @@ final class LinkRepository {
 	public function due_for_cleanup( int $now, int $limit ): array {
 		global $wpdb;
 		$previous = $wpdb->suppress_errors( true );
-		$rows     = $wpdb->get_results(
+		// On multisite a user kept by another site is done for this one: still here means a capabilities row on this site.
+		$here = is_multisite()
+			? $wpdb->prepare( 'SELECT user_id FROM %i WHERE meta_key = %s', $wpdb->usermeta, $wpdb->get_blog_prefix() . 'capabilities' )
+			: $wpdb->prepare( 'SELECT ID FROM %i', $wpdb->users );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $here is itself prepared.
+		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT * FROM %i WHERE ( state IN ( 'active', 'used' ) AND expires_at <= %d )
-					OR ( state IN ( 'expired', 'revoked' ) AND user_id IN ( SELECT ID FROM %i ) )
+					OR ( state IN ( 'expired', 'revoked' ) AND user_id IN ( {$here} ) )
 					ORDER BY ( state IN ( 'expired', 'revoked' ) ) ASC, expires_at ASC, id ASC LIMIT %d",
 				$this->table(),
 				$now,
-				$wpdb->users,
 				max( 1, $limit )
 			)
 		); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$wpdb->suppress_errors( $previous );
 
 		$links = array();

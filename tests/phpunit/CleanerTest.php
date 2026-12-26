@@ -80,7 +80,6 @@ class CleanerTest extends LinkTestCase {
 	}
 
 	public function test_failed_removal_keeps_note_and_a_later_run_clears_it() {
-		global $wpdb;
 		list( $link, $user ) = $this->temp( 2000, 999999 );
 		// No creator and no administrator.
 		foreach ( get_users( array( 'role' => 'administrator' ) ) as $admin ) {
@@ -99,13 +98,48 @@ class CleanerTest extends LinkTestCase {
 		$this->assertSame( 0, $this->cleaner()->run( 10000 ) );
 	}
 
-	public function test_fifty_links_stay_inside_the_time_limit() {
+	public function test_run_stops_before_the_next_link_after_twenty_seconds() {
 		$admin = $this->admin()->ID;
-		for ( $i = 0; $i < 50; $i++ ) {
-			$this->temp( 2000 + $i, $admin );
+		$pairs = array();
+		for ( $i = 0; $i < 3; $i++ ) {
+			$pairs[] = $this->temp( 2000 + $i, $admin );
 		}
-		$start = microtime( true );
+		$ticks   = array( 100.0, 121.0 );
+		$clock   = static function () use ( &$ticks ): float {
+			return count( $ticks ) > 1 ? array_shift( $ticks ) : $ticks[0];
+		};
+		$cleaner = new ExpiryCleaner( $this->repo, new UserRemover( $this->repo ), $clock );
+
+		$this->assertSame( 1, $cleaner->run( 10000 ) );
+		$this->assertFalse( get_userdata( $pairs[0][1] ) );
+		$this->assertSame( 'expired', $this->repo->find( $pairs[0][0] )->state );
+		$this->assertNotFalse( get_userdata( $pairs[1][1] ) );
+		$this->assertSame( 'active', $this->repo->find( $pairs[2][0] )->state );
+
+		$this->assertSame( 2, $this->cleaner()->run( 10000 ) );
+		$this->assertFalse( get_userdata( $pairs[2][1] ) );
+	}
+
+	public function test_multisite_users_kept_by_another_site_do_not_fill_the_batch() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only; runs in the multisite PHPUnit pass.' );
+		}
+		$admin = $this->admin()->ID;
+		$other = self::factory()->blog->create();
+		for ( $i = 0; $i < 51; $i++ ) {
+			list( $link, $user ) = $this->temp( 2000 + $i, $admin );
+			add_user_to_blog( $other, $user, 'editor' );
+			$this->repo->set_state( $link, 'revoked' );
+		}
+		$this->assertCount( 50, $this->repo->due_for_cleanup( 10000, 50 ) );
 		$this->assertSame( 50, $this->cleaner()->run( 10000 ) );
-		$this->assertLessThan( ExpiryCleaner::TIME_LIMIT, microtime( true ) - $start );
+		$this->assertSame( 1, $this->cleaner()->run( 10000 ) );
+		$this->assertSame( array(), $this->repo->due_for_cleanup( 10000, 50 ) );
+
+		list( $link ) = $this->temp( 3000, $admin );
+		$this->repo->set_state( $link, 'revoked' );
+		$due = $this->repo->due_for_cleanup( 10000, 50 );
+		$this->assertCount( 1, $due );
+		$this->assertSame( $link, $due[0]->id );
 	}
 }

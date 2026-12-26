@@ -216,15 +216,11 @@ final class LinkRepository {
 	public function due_for_cleanup( int $now, int $limit ): array {
 		global $wpdb;
 		$previous = $wpdb->suppress_errors( true );
-		// On multisite a user kept by another site is done for this one: still here means a capabilities row on this site.
-		$here = is_multisite()
-			? $wpdb->prepare( 'SELECT user_id FROM %i WHERE meta_key = %s', $wpdb->usermeta, $wpdb->get_blog_prefix() . 'capabilities' )
-			: $wpdb->prepare( 'SELECT ID FROM %i', $wpdb->users );
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $here is itself prepared.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the condition is itself prepared.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT * FROM %i WHERE ( state IN ( 'active', 'used' ) AND expires_at <= %d )
-					OR ( state IN ( 'expired', 'revoked' ) AND user_id IN ( {$here} ) )
+					OR ( {$this->left_behind_sql()} )
 					ORDER BY ( state IN ( 'expired', 'revoked' ) ) ASC, expires_at ASC, id ASC LIMIT %d",
 				$this->table(),
 				$now,
@@ -233,7 +229,61 @@ final class LinkRepository {
 		); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$wpdb->suppress_errors( $previous );
+		return $this->links_from( $rows );
+	}
 
+	/**
+	 * Expired or revoked links whose temporary user is still here, earliest expiry first: what Site Health reports.
+	 *
+	 * @param int $limit Most links to return.
+	 * @return Link[]
+	 */
+	public function left_behind( int $limit ): array {
+		global $wpdb;
+		$previous = $wpdb->suppress_errors( true );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the condition is itself prepared.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE {$this->left_behind_sql()} ORDER BY expires_at ASC, id ASC LIMIT %d", $this->table(), max( 1, $limit ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->suppress_errors( $previous );
+		return $this->links_from( $rows );
+	}
+
+	/**
+	 * How many links left_behind() would list.
+	 *
+	 * @return int
+	 */
+	public function left_behind_count(): int {
+		global $wpdb;
+		$previous = $wpdb->suppress_errors( true );
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the condition is itself prepared.
+		$count = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$this->left_behind_sql()}", $this->table() ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->suppress_errors( $previous );
+		return (int) $count;
+	}
+
+	/**
+	 * The condition shared by the cleanup's retry and Site Health, so the two cannot drift: an expired or revoked link whose user is still here.
+	 * On multisite a user kept by another site is done for this one: still here means a capabilities row on this site.
+	 *
+	 * @return string Prepared SQL condition on the links table.
+	 */
+	private function left_behind_sql(): string {
+		global $wpdb;
+		$here = is_multisite()
+			? $wpdb->prepare( 'SELECT user_id FROM %i WHERE meta_key = %s', $wpdb->usermeta, $wpdb->get_blog_prefix() . 'capabilities' )
+			: $wpdb->prepare( 'SELECT ID FROM %i', $wpdb->users );
+		return "state IN ( 'expired', 'revoked' ) AND user_id IN ( {$here} )";
+	}
+
+	/**
+	 * Build links from query rows, skipping anything that is not a row.
+	 *
+	 * @param mixed $rows Rows from get_results(), or null.
+	 * @return Link[]
+	 */
+	private function links_from( mixed $rows ): array {
 		$links = array();
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
 			if ( $row instanceof \stdClass ) {

@@ -7,7 +7,7 @@
 | Slug | `performant-temporary-login` (free on WordPress.org: yes, checked 2026-12-25; the plugin URL redirected to search, which is not proof; recheck before the repo is created) |
 | Status | in review |
 | Category | site-health-performance |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-26 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-temporary-login.md` |
 | Prefix | `perftl_` (options, hooks, tables, user meta); namespace `Performant\TemporaryLogin`; REST none in v0.1; CLI `wp performant-temporary-login` |
@@ -58,6 +58,7 @@ Review titles only (bodies were not read in the research; see §15).
 | Activity logs (listed as a feature) | v0.1 | F5 |
 | Revoke a link | v0.1 | F4 |
 | Links beyond these (not read) | later, after §15.1 | §15 |
+| Language for the temporary user, chosen when the link is made (continues the "later" row above) | **v0.2** | F8 |
 
 ## 5. Search keywords
 
@@ -102,6 +103,12 @@ All free.
 | Site Health test for a user left behind | yes |
 | Privacy exporter, eraser and policy text | yes |
 
+**v0.2 scope.** All free. Written from the lines above marked "later"; the row "Links beyond these" stays later until §15.1 is answered.
+
+| Capability | In v0.2 |
+| --- | --- |
+| **v0.2** Language per link: an optional choice among the languages installed on this site, set as the temporary user's own language; "Site default" is the default; also `--locale=` in WP-CLI | yes |
+
 **Not doing (v1), and why:** a language per link (later, small); sign-in by email or SMS (adds sending and secrets); roles the creator does not hold (never); multisite network activation (refused, §11); a link that creates a user with a chosen password; any AI feature.
 
 ## 8. User flows and acceptance criteria
@@ -139,6 +146,14 @@ All free.
 7. **F7 WP-CLI:** `wp performant-temporary-login create|list|revoke`.
    - [ ] Given the same inputs as F1, then the same rules apply (the creator is `--user=`), and `create` prints the link once.
 
+8. **F8 Language per link (v0.2):** the create form and `create --locale=`.
+   - [ ] Given the create form, when it renders, then a Language field lists "Site default" (selected) and each language installed on the site, and nothing else; with no extra language installed it shows "Site default" only and says "Install a language under Settings → General to choose one."
+   - [ ] Given an installed locale chosen, when the link is made, then the temporary user's `locale` is that value; given "Site default", then the user has no `locale` value and follows the site.
+   - [ ] Given a locale that is not installed, malformed or empty-looking (also by a forged POST or `--locale=`), when submitted, then nothing is created and the error names the field; the value is never used in a path or query unescaped.
+   - [ ] Given a link with a language, when the temporary user is removed (F3, F4, F6), then the value goes with the user; no option, table column or schema change exists for it (`Lifecycle::DB_VERSION` stays `'1'`).
+   - [ ] Given a subscriber or an editor, then 403 as in F1; the language field adds no new capability.
+   - [ ] Given the filter `perftl_allowed_roles` or the role rule (§6.1), then language has no effect on them.
+
 ## 9. Design
 
 **Components** (one job each):
@@ -162,6 +177,7 @@ All free.
 17. `Privacy`: exporter, eraser, policy text (C13).
 18. `OtherSession`: the browser's other signed-in user; ends that session before a link signs in (F2, §13).
 19. `Admin\Diagnostics`: the plain-text support block on the Diagnostics tab and in Site Health → Info; built only there; holds no token, hash, name, email, address or redirect path (C8).
+20. **v0.2** `LocaleChoice`: lists the installed languages (`get_available_languages()`), validates a chosen locale against that list, and returns the value `LinkFactory` stores as the temporary user's `locale`. No query, no write of its own.
 
 **Data:**
 
@@ -194,6 +210,7 @@ No settings page. Limits (14 days, 30 days, 5,000 rows) are constants; a constan
 | `src/Cleanup/*`, `src/Lifecycle/*` | F3, F6 | administrator |
 | `src/Log/*`, `src/Privacy/*` | F5 | administrator |
 | `src/Admin/*`, `src/Cli/*`, `src/Health/*` | F1, F4, F5, F7 | administrator, editor (refused) |
+| **v0.2** `src/Locale/LocaleChoice` | F1, F7, F8 | administrator, editor (refused) |
 
 ## 10. Performance budget
 
@@ -203,6 +220,7 @@ No settings page. Limits (14 days, 30 days, 5,000 rows) are constants; a constan
 | A temporary user's request | ≤ +2 queries (marker, link row) | a test on that request |
 | Sign-in POST | ≤ 12 queries | a test on that request |
 | Our admin screen | ≤ 12 queries, ≤ 400 ms on a fixture of 1,000 links and 5,000 log rows | nightly large fixture |
+| **v0.2** Create form with the language list | no extra query; the installed-language list is read from disk once per screen load, ≤ 5 ms with 20 languages; the screen's ≤ 12 queries still hold | a test on the create screen |
 | Background work | hourly cleanup handles ≤ 50 links per run, ≤ 20 s; the rest wait for the next run | a test with 120 expired links |
 
 ## 11. Compatibility
@@ -231,6 +249,9 @@ No settings page. Limits (14 days, 30 days, 5,000 rows) are constants; a constan
 | F5 | PHPUnit `LogRetentionTest` | rows older than 30 days after link end and rows over the cap are deleted |
 | F6 | PHPUnit `LifecycleTest`, leftover scan | as §8 F6 |
 | §10 | budget test | queries as §10 |
+| **v0.2** F8 | PHPUnit `LocaleChoiceTest` | only installed locales accepted; "Site default" stores nothing; malformed and uninstalled values refused at the form, forged POST and CLI |
+| **v0.2** F8, §6.6 | PHPUnit `NoContentWritesTest` (extended) | a link with a language changes no option, term or post, and no column |
+| **v0.2** F8 | e2e `create.spec` (extended) | the Language field shows "Site default"; choosing an installed language makes the link and the user's language is that one |
 
 Edge cases to test: a creator demoted after making a link; a link made for a role later edited to gain a capability; clock change; a name with markup; a very long name; a user whose posts are reassigned and the creator is deleted; cron disabled (`DISABLE_WP_CRON`); an object cache; a reverse proxy (address is `REMOTE_ADDR` unless a filter says otherwise); empty email on a multisite install.
 
@@ -284,6 +305,8 @@ Edge cases to test: a creator demoted after making a link; a link made for a rol
 3. Whether managed hosts block `wp-login.php?action=perftl`. Resolves: the developer, with a test on the dogfood sites.
 4. Reassigning posts when the creator has since been deleted: assign to the lowest-ID administrator. Resolves: the developer, with the test in §12.
 5. Review bodies behind the titles in §3. Resolves: the developer, before the readme FAQ is written.
+6. **v0.2** Where core applies a user's `locale` for a user who is signed in only through a link (the admin screens, the front end, the toolbar). Resolves: the developer, with a test on the dogfood sites; the readme says only what the test shows.
+7. **v0.2** The confirm page (F2) is shown before sign-in, so it stays in the site's language; showing it in the link's language needs a read of the user's meta on a logged-out request. Resolves: Mike (see the PR's "Decisions for Mike").
 
 ## 16. Sources
 

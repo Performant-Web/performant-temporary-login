@@ -95,19 +95,13 @@ class DiagnosticsTest extends LinkTestCase {
 	public function test_links_tab_does_not_build_the_block() {
 		wp_set_current_user( $this->admin()->ID );
 		global $wpdb;
-		$run   = static function (): int {
-			global $wpdb;
-			$before = $wpdb->num_queries;
-			ob_start();
-			AdminScreen::render();
-			ob_end_clean();
-			return $wpdb->num_queries - $before;
-		};
-		$links = $run();
-		$this->assertStringNotContainsString( 'perftl-diagnostics', (string) $this->capture() );
-		$_GET['tab'] = 'diagnostics';
-		$this->assertStringContainsString( 'perftl-diagnostics', (string) $this->capture() );
+		$before = $wpdb->num_queries;
+		$html   = $this->capture();
+		$links  = $wpdb->num_queries - $before;
+		$this->assertStringNotContainsString( 'perftl-diagnostics', $html );
 		$this->assertLessThanOrEqual( 12, $links );
+		$_GET['tab'] = 'diagnostics';
+		$this->assertStringContainsString( 'perftl-diagnostics', $this->capture() );
 	}
 
 	private function capture(): string {

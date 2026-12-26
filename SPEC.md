@@ -156,11 +156,12 @@ All free.
 11. `ExpiryCleaner`: hourly cron; removes users; retention.
 12. `UseLog`: log table and writer (C6).
 13. `RateLimiter`: failed-attempt counter per address.
-14. `AdminScreen`: list, create form, log tab (C3).
+14. `AdminScreen`: list, create form, log tab, diagnostics tab (C3).
 15. `Cli`: the three commands.
 16. `HealthTest`: Site Health test for a left-behind user.
 17. `Privacy`: exporter, eraser, policy text (C13).
 18. `OtherSession`: the browser's other signed-in user; ends that session before a link signs in (F2, §13).
+19. `Admin\Diagnostics`: the plain-text support block on the Diagnostics tab and in Site Health → Info; built only there; holds no token, hash, name, email, address or redirect path (C8).
 
 **Data:**
 

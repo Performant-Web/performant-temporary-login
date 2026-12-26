@@ -195,13 +195,13 @@ final class LoginEndpoint {
 		wp_set_auth_cookie( $link->user_id, false );
 		wp_set_current_user( $link->user_id );
 
+		UseLog::write( UseLog::USE, $link->id, $link->creator_id, true );
+
 		/**
 		 * Fires after a link was used to sign in. Carries the link id, never the token.
 		 *
 		 * @param int $link_id The link row id.
 		 */
-		UseLog::write( UseLog::USE, $link->id, $link->creator_id, true );
-
 		do_action( 'perftl_link_used', $link->id );
 
 		wp_safe_redirect( $this->target( $link ), 303 );

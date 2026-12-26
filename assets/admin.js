@@ -6,3 +6,21 @@ document.addEventListener( 'submit', function ( event ) {
 		event.preventDefault();
 	}
 } );
+
+// Diagnostics tab: copy the text, then say so for screen readers.
+document.addEventListener( 'click', function ( event ) {
+	var button = event.target.closest && event.target.closest( '[data-perftl-copy]' );
+	var field = button && document.getElementById( button.getAttribute( 'data-perftl-copy' ) );
+	if ( ! field ) {
+		return;
+	}
+	field.select();
+	if ( ! navigator.clipboard ) {
+		return;
+	}
+	navigator.clipboard.writeText( field.value ).then( function () {
+		if ( window.wp && window.wp.a11y ) {
+			window.wp.a11y.speak( button.getAttribute( 'data-perftl-copied' ) );
+		}
+	} );
+} );

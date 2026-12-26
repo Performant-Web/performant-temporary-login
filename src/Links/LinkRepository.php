@@ -177,6 +177,37 @@ final class LinkRepository {
 	}
 
 	/**
+	 * Number of links in each state.
+	 *
+	 * @return array<string,int> State => count; every state is present.
+	 */
+	public function count_by_state(): array {
+		global $wpdb;
+		$previous = $wpdb->suppress_errors( true );
+		$rows     = $wpdb->get_results( $wpdb->prepare( 'SELECT state, COUNT(*) AS total FROM %i GROUP BY state', $this->table() ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$wpdb->suppress_errors( $previous );
+		$counts = array_fill_keys( array( self::STATE_ACTIVE, self::STATE_USED, self::STATE_EXPIRED, self::STATE_REVOKED ), 0 );
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$counts[ (string) $row->state ] = (int) $row->total;
+		}
+		return $counts;
+	}
+
+	/**
+	 * Active or used links whose expiry passed before the cutoff: the cleanup is not keeping up.
+	 *
+	 * @param int $cutoff UTC unix time.
+	 * @return int
+	 */
+	public function overdue_count( int $cutoff ): int {
+		global $wpdb;
+		$previous = $wpdb->suppress_errors( true );
+		$count    = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE state IN ( 'active', 'used' ) AND expires_at < %d", $this->table(), $cutoff ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$wpdb->suppress_errors( $previous );
+		return (int) $count;
+	}
+
+	/**
 	 * User ids of links that are active or used and not yet expired, oldest link first.
 	 *
 	 * @param int|null $now UTC unix time; defaults to the current time.

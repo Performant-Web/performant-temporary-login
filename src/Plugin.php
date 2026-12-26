@@ -8,6 +8,7 @@
 namespace Performant\TemporaryLogin;
 
 use Performant\TemporaryLogin\Admin\AdminScreen;
+use Performant\TemporaryLogin\Admin\Diagnostics;
 use Performant\TemporaryLogin\Cli\Cli;
 use Performant\TemporaryLogin\Cleanup\ExpiryCleaner;
 use Performant\TemporaryLogin\Health\HealthTest;
@@ -51,6 +52,7 @@ final class Plugin {
 		if ( is_admin() ) {
 			AdminScreen::register();
 			HealthTest::register();
+			Diagnostics::register();
 		}
 
 		/**

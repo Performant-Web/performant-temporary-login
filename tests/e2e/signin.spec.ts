@@ -16,7 +16,7 @@ test.describe( 'Sign in with a link', () => {
 		await page.getByRole( 'button', { name: 'Create link' } ).click();
 		const url = await page.getByLabel( 'Sign-in link' ).inputValue();
 
-		const context = await browser.newContext();
+		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		const visitor = await context.newPage();
 		const response = await visitor.goto( url );
 		expect( response?.headers()[ 'cache-control' ] ).toContain( 'no-store' );
@@ -29,7 +29,7 @@ test.describe( 'Sign in with a link', () => {
 		] );
 		await expect( visitor.locator( '#wp-admin-bar-my-account' ) ).toContainText( 'E2E Signin' );
 
-		const second = await browser.newContext();
+		const second = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		const again = await second.newPage();
 		await again.goto( url );
 		await expect( again.getByText( 'This link was already used.' ) ).toBeVisible();

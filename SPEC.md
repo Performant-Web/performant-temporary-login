@@ -118,6 +118,7 @@ All free.
    - [ ] Given a live link, when it is opened (GET), then a confirm page shows the name and role, nothing is spent, and the response has `no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex`.
    - [ ] Given the confirm page, when the button is pressed (POST with the nonce), then one use is spent atomically, the user is signed in, and the cookie expires no later than the link.
    - [ ] Given a one-use link used once, when it is opened again, then it is refused as "used" and logged.
+   - [ ] Given the browser is signed in as another user (for example the administrator who made the link), when the confirm page is shown, then it says "You are signed in as {name}. Continuing signs you out of that account first."; when the button is pressed, then that session is destroyed, its cookie cleared, and the temporary user signed in. A refused or lost POST signs nobody out.
    - [ ] Given two simultaneous POSTs on a one-use link, then exactly one signs in.
    - [ ] Given a wrong secret for a real id, an unknown id, or a malformed token, then the same generic refusal, and the time taken does not depend on how much of the secret matched (`hash_equals`).
    - [ ] Given 10 refused attempts from one address in 15 minutes, when another arrives, then 429 until the window passes.
@@ -159,6 +160,7 @@ All free.
 15. `Cli`: the three commands.
 16. `HealthTest`: Site Health test for a left-behind user.
 17. `Privacy`: exporter, eraser, policy text (C13).
+18. `OtherSession`: the browser's other signed-in user; ends that session before a link signs in (F2, §13).
 
 **Data:**
 
@@ -248,6 +250,8 @@ Edge cases to test: a creator demoted after making a link; a link made for a rol
 - Failed attempts: 10 per address per 15 minutes, then 429. This is a second line of defence only; a 256-bit secret cannot be guessed.
 
 **Single account.** Each link makes its own user (random login, random 64-character password nobody sees, no email). The user can sign in only through that link. Password sign-in, password reset and application passwords are blocked for it.
+
+**Someone already signed in.** If the browser is signed in as another user, the confirm page says so and pressing Sign in ends that session first (destroyed on the server and its cookie cleared), so the earlier session cannot be picked up again from this browser. Core's own sign-in would only replace the cookie.
 
 **Expiry on every request.** Not only at sign-in. On every request that has a temporary user, the link row is read; if it is expired, revoked or missing, the user is signed out and their sessions destroyed, before anything else runs. The cookie lifetime is also capped to the expiry. An hourly cleanup then removes the user; the check does not depend on the cleanup running (cron disabled does not extend access).
 

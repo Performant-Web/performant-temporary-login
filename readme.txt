@@ -28,6 +28,7 @@ So a chat or email preview can't use up a one-time link.
 * Users → Temporary Login: create a link, see it once, list all links.
 * Log tab: every create, sign-in, refusal, revoke, expiry and removal, newest first, 50 to a page.
 * Opening a link shows a confirm page; pressing Sign in uses the link and signs the temporary user in.
+* If the browser is already signed in as someone else, the confirm page says so and Sign in ends that session first.
 * A temporary user, whatever their role, cannot add, edit, promote or delete users (their own profile included), make links, use application passwords, or sign in or reset with a password.
 * Revoke one link, or all of them, from the list; the temporary users are signed out and removed at once.
 * The log keeps each link's events for 30 days after the link ends, and at most 5,000 rows, oldest deleted first.

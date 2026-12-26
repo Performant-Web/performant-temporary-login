@@ -304,16 +304,16 @@ class LoginEndpointTest extends LinkTestCase {
 	 * @return string The session token.
 	 */
 	private function sign_in_as( \WP_User $user ): string {
-		$expiration                   = time() + DAY_IN_SECONDS;
-		$token                        = \WP_Session_Tokens::get_instance( $user->ID )->create( $expiration );
+		$expiration                  = time() + DAY_IN_SECONDS;
+		$token                       = \WP_Session_Tokens::get_instance( $user->ID )->create( $expiration );
 		$_COOKIE[ LOGGED_IN_COOKIE ] = wp_generate_auth_cookie( $user->ID, $expiration, 'logged_in', $token );
 		wp_set_current_user( $user->ID );
 		return $token;
 	}
 
 	public function test_confirm_page_says_a_signed_in_user_will_be_signed_out() {
-		list( , , $token )    = $this->link();
-		$administrator        = $this->admin();
+		list( , , $token ) = $this->link();
+		$administrator     = $this->admin();
 		$this->sign_in_as( $administrator );
 		list( $status, $body ) = $this->run_request( 'GET', $token );
 		$this->assertSame( 200, $status );
@@ -334,8 +334,8 @@ class LoginEndpointTest extends LinkTestCase {
 	}
 
 	public function test_confirm_page_has_no_signed_out_notice_when_nobody_is_signed_in() {
-		list( , , $token )     = $this->link();
-		list( , $body )        = $this->run_request( 'GET', $token );
+		list( , , $token ) = $this->link();
+		list( , $body )    = $this->run_request( 'GET', $token );
 		$this->assertStringNotContainsString( 'Continuing signs you out', $body );
 	}
 

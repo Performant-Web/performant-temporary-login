@@ -11,6 +11,7 @@ use Performant\TemporaryLogin\Admin\AdminScreen;
 use Performant\TemporaryLogin\Cleanup\ExpiryCleaner;
 use Performant\TemporaryLogin\Lifecycle\Lifecycle;
 use Performant\TemporaryLogin\Login\LoginEndpoint;
+use Performant\TemporaryLogin\Privacy\Privacy;
 use Performant\TemporaryLogin\Session\AccessLimiter;
 
 /**
@@ -39,6 +40,7 @@ final class Plugin {
 		LoginEndpoint::register();
 		ExpiryCleaner::register();
 		AccessLimiter::register();
+		Privacy::register();
 
 		if ( is_admin() ) {
 			AdminScreen::register();

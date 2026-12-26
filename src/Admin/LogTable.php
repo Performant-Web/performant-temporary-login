@@ -118,7 +118,7 @@ final class LogTable extends WP_List_Table {
 			case 'time':
 				return esc_html( (string) wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $item->logged_at ) );
 			case 'event':
-				return esc_html( $this->event( (string) $item->event ) );
+				return esc_html( UseLog::label( (string) $item->event ) );
 			case 'link':
 				return esc_html( $this->link( (int) $item->link_id ) );
 			case 'creator':
@@ -141,23 +141,5 @@ final class LogTable extends WP_List_Table {
 		}
 		$name = $this->names[ $this->link_users[ $link_id ] ?? 0 ] ?? '';
 		return '' === $name ? '#' . $link_id : '#' . $link_id . ' ' . $name;
-	}
-
-	/**
-	 * An event in plain words.
-	 *
-	 * @param string $event Event code.
-	 */
-	private function event( string $event ): string {
-		return match ( $event ) {
-			UseLog::CREATE        => __( 'Link created', 'performant-temporary-login' ),
-			UseLog::USE           => __( 'Signed in', 'performant-temporary-login' ),
-			UseLog::REFUSE        => __( 'Refused', 'performant-temporary-login' ),
-			UseLog::REVOKE        => __( 'Revoked', 'performant-temporary-login' ),
-			UseLog::EXPIRE        => __( 'Expired', 'performant-temporary-login' ),
-			UseLog::REMOVE        => __( 'User removed', 'performant-temporary-login' ),
-			UseLog::REMOVE_FAILED => __( 'User not removed', 'performant-temporary-login' ),
-			default               => $event,
-		};
 	}
 }

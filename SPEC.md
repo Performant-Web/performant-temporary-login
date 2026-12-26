@@ -262,7 +262,7 @@ Edge cases to test: a creator demoted after making a link; a link made for a rol
 ### Outside connections and personal data
 
 - External requests: none. Nothing is sent from the site.
-- Personal data stored: the temporary user has a display name the creator typed and no email; the log holds the address (`REMOTE_ADDR`) of whoever created, used or revoked a link, kept 30 days after the link ends, never sent anywhere. Exporter and eraser are registered for the creator's user; the address of a helper with no account on the site cannot be matched to a request, and retention is the control. The policy text says so.
+- Personal data stored: the temporary user has a display name the creator typed and no email; the log holds the address (`REMOTE_ADDR`) of whoever created, used or revoked a link, kept 30 days after the link ends, never sent anywhere. Exporter and eraser are registered for the creator's user (rows whose `creator_id` is the email's user): the exporter lists each row's time, event, link and address; the eraser blanks the address and keeps the rows, which go by retention (provisional, #35); the address of a helper with no account on the site cannot be matched to a request, and retention is the control. The policy text says so.
 - Capability, nonce, sanitisation and escaping: creation and revoke need `create_users` and `promote_users` plus a nonce; all output escaped late; the redirect path goes through `wp_validate_redirect` and must be on this site; SQL only through `$wpdb->prepare()`; the single-use update is one `UPDATE ... WHERE uses < allowed AND state = 'active' AND expires > now` checked by rows affected.
 
 ## 14. Install, upgrade, deactivate, uninstall

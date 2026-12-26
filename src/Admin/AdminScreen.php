@@ -62,7 +62,7 @@ final class AdminScreen {
 		if ( self::HOOK !== $hook_suffix ) {
 			return;
 		}
-		wp_enqueue_script( 'perftl-admin', plugins_url( 'assets/admin.js', PERFTL_FILE ), array(), PERFTL_VERSION, true );
+		wp_enqueue_script( 'perftl-admin', plugins_url( 'assets/admin.js', PERFTL_FILE ), self::is_tab( 'diagnostics' ) ? array( 'wp-a11y' ) : array(), PERFTL_VERSION, true );
 	}
 
 	/**
@@ -78,9 +78,14 @@ final class AdminScreen {
 			echo '<div class="notice notice-error"><p>' . esc_html__( "The plugin's tables could not be created, so links can't be made or listed. Deactivate and activate the plugin to try again; if it still fails, check that the database user may create tables.", 'performant-temporary-login' ) . '</p></div></div>';
 			return;
 		}
-		$log = self::is_log_tab();
-		self::tabs( $log );
-		if ( $log ) {
+		$tab = self::current_tab();
+		self::tabs( $tab );
+		if ( 'diagnostics' === $tab ) {
+			Diagnostics::render_tab();
+			echo '</div>';
+			return;
+		}
+		if ( 'log' === $tab ) {
 			$table = new LogTable();
 			$table->prepare_items();
 			$table->display();
@@ -97,26 +102,37 @@ final class AdminScreen {
 	}
 
 	/**
-	 * Whether the Log tab is asked for.
+	 * Whether the given tab is asked for.
+	 *
+	 * @param string $tab Tab key.
 	 */
-	private static function is_log_tab(): bool {
-		return isset( $_GET['tab'] ) && 'log' === $_GET['tab']; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- selects a view only.
+	private static function is_tab( string $tab ): bool {
+		return self::current_tab() === $tab;
 	}
 
 	/**
-	 * The Links and Log tabs.
-	 *
-	 * @param bool $log Whether Log is current.
+	 * The tab asked for: links, log or diagnostics.
 	 */
-	private static function tabs( bool $log ): void {
+	private static function current_tab(): string {
+		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( (string) $_GET['tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- selects a view only.
+		return in_array( $tab, array( 'log', 'diagnostics' ), true ) ? $tab : 'links';
+	}
+
+	/**
+	 * The Links, Log and Diagnostics tabs.
+	 *
+	 * @param string $current Current tab key.
+	 */
+	private static function tabs( string $current ): void {
 		$tabs = array(
-			'links' => array( __( 'Links', 'performant-temporary-login' ), self::url() ),
-			'log'   => array( __( 'Log', 'performant-temporary-login' ), add_query_arg( 'tab', 'log', self::url() ) ),
+			'links'       => array( __( 'Links', 'performant-temporary-login' ), self::url() ),
+			'log'         => array( __( 'Log', 'performant-temporary-login' ), add_query_arg( 'tab', 'log', self::url() ) ),
+			'diagnostics' => array( __( 'Diagnostics', 'performant-temporary-login' ), add_query_arg( 'tab', 'diagnostics', self::url() ) ),
 		);
 		echo '<nav class="nav-tab-wrapper">';
 		foreach ( $tabs as $key => $tab ) {
-			$current = ( 'log' === $key ) === $log;
-			echo '<a href="' . esc_url( $tab[1] ) . '" class="nav-tab' . ( $current ? ' nav-tab-active' : '' ) . '"' . ( $current ? ' aria-current="page"' : '' ) . '>' . esc_html( $tab[0] ) . '</a>';
+			$is_current = $key === $current;
+			echo '<a href="' . esc_url( $tab[1] ) . '" class="nav-tab' . ( $is_current ? ' nav-tab-active' : '' ) . '"' . ( $is_current ? ' aria-current="page"' : '' ) . '>' . esc_html( $tab[0] ) . '</a>';
 		}
 		echo '</nav>';
 	}

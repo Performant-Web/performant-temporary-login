@@ -23,11 +23,16 @@ WP-CLI does the same with three commands: `wp performant-temporary-login create`
 
 So a chat or email preview can't use up a one-time link.
 
+= How do I get help? =
+
+Open Users → Temporary Login → Diagnostics, press Copy diagnostics and paste it into your support request.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
 * Every hour, links past their expiry end and their temporary users are removed; a user that could not be removed is shown in the list with the reason.
+* Diagnostics tab and Site Health → Info section: a plain-text block to paste into a support request, with nothing personal in it.
 * Site Health warns while a temporary user could not be removed.
 * Users → Temporary Login: create a link, see it once, list all links.
 * Log tab: every create, sign-in, refusal, revoke, expiry and removal, newest first, 50 to a page.

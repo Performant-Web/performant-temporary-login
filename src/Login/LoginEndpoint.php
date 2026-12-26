@@ -186,6 +186,11 @@ final class LoginEndpoint {
 			return;
 		}
 
+		// Only now: a refused or lost POST must not sign out the browser's current user.
+		if ( null !== OtherSession::signed_in_as_other( $link->user_id ) ) {
+			OtherSession::end();
+		}
+
 		// Not remembered: the browser cookie ends with the session, and the server-side expiry is capped to the link elsewhere.
 		wp_set_auth_cookie( $link->user_id, false );
 		wp_set_current_user( $link->user_id );
@@ -250,6 +255,7 @@ final class LoginEndpoint {
 			echo esc_html( sprintf( __( 'This link expires %s.', 'performant-temporary-login' ), $date ) );
 			?>
 			</p>
+			<?php $this->other_session_notice( $link ); ?>
 			<p><?php esc_html_e( 'Signing in with this link skips any second sign-in step, such as two-factor.', 'performant-temporary-login' ); ?></p>
 			<input type="hidden" name="t" value="<?php echo esc_attr( $token ); ?>" />
 			<?php wp_nonce_field( 'perftl_redeem_' . $link->id ); ?>
@@ -258,6 +264,20 @@ final class LoginEndpoint {
 		<?php
 		\login_footer();
 		( $this->terminate )();
+	}
+
+	/**
+	 * Say whose session the sign-in will end, when the browser has one.
+	 *
+	 * @param Link $link The live link.
+	 */
+	private function other_session_notice( Link $link ): void {
+		$other = OtherSession::signed_in_as_other( $link->user_id );
+		if ( null === $other ) {
+			return;
+		}
+		/* translators: %s: the display name of the user currently signed in on this browser. */
+		echo '<p>' . esc_html( sprintf( __( 'You are signed in as %s. Continuing signs you out of that account first.', 'performant-temporary-login' ), $other->display_name ) ) . '</p>';
 	}
 
 	/**

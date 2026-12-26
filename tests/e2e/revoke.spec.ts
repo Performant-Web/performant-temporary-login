@@ -16,7 +16,8 @@ test.describe( 'Revoke a link', () => {
 		await page.getByRole( 'button', { name: 'Create link' } ).click();
 		const url = await page.getByLabel( 'Sign-in link' ).inputValue();
 
-		const context = await browser.newContext();
+		// A fresh browser: the project's storage state is the admin, and opening a link while signed in ends that session (#56).
+		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		const visitor = await context.newPage();
 		await visitor.goto( url );
 		await Promise.all( [

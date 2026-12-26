@@ -141,7 +141,7 @@ final class LinksTable extends WP_List_Table {
 			case 'last':
 				return esc_html( $item->last_used_at > 0 ? $this->date( $item->last_used_at ) : __( 'Never', 'performant-temporary-login' ) );
 			case 'state':
-				return esc_html( $this->state( $item ) ) . $this->revoke_form( $item );
+				return esc_html( self::state_label( $item ) ) . $this->revoke_form( $item );
 		}
 		return '';
 	}
@@ -174,11 +174,11 @@ final class LinksTable extends WP_List_Table {
 	}
 
 	/**
-	 * State label; an active row past its expiry is Expired.
+	 * State label; an active row past its expiry is Expired. Shared with the WP-CLI list.
 	 *
 	 * @param Link $link Link.
 	 */
-	private function state( Link $link ): string {
+	public static function state_label( Link $link ): string {
 		if ( LinkRepository::STATE_ACTIVE === $link->state && $link->expires_at <= time() ) {
 			return __( 'Expired', 'performant-temporary-login' );
 		}

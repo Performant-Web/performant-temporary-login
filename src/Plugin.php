@@ -8,6 +8,7 @@
 namespace Performant\TemporaryLogin;
 
 use Performant\TemporaryLogin\Admin\AdminScreen;
+use Performant\TemporaryLogin\Cli\Cli;
 use Performant\TemporaryLogin\Cleanup\ExpiryCleaner;
 use Performant\TemporaryLogin\Lifecycle\Lifecycle;
 use Performant\TemporaryLogin\Login\LoginEndpoint;
@@ -41,6 +42,10 @@ final class Plugin {
 		ExpiryCleaner::register();
 		AccessLimiter::register();
 		Privacy::register();
+
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			Cli::register();
+		}
 
 		if ( is_admin() ) {
 			AdminScreen::register();

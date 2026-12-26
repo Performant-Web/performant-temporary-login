@@ -20,15 +20,26 @@ final class ExpiryCleaner {
 	public const TIME_LIMIT = 20;
 
 	/**
+	 * Returns the time in seconds, as a float.
+	 *
+	 * @var callable
+	 */
+	private $clock;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param LinkRepository $links   Link rows.
 	 * @param UserRemover    $remover Removes the temporary user.
+	 * @param callable|null  $clock   Returns seconds as a float; defaults to microtime( true ).
 	 */
 	public function __construct(
 		private LinkRepository $links,
-		private UserRemover $remover
-	) {}
+		private UserRemover $remover,
+		?callable $clock = null
+	) {
+		$this->clock = $clock ?? static fn(): float => microtime( true );
+	}
 
 	/**
 	 * Hook the cleanup to the hourly event.
@@ -51,11 +62,11 @@ final class ExpiryCleaner {
 	 */
 	public function run( ?int $now = null ): int {
 		$now     = $now ?? time();
-		$started = microtime( true );
+		$started = ( $this->clock )();
 		$handled = 0;
 
 		foreach ( $this->links->due_for_cleanup( $now, self::BATCH_SIZE ) as $link ) {
-			if ( $handled > 0 && microtime( true ) - $started >= self::TIME_LIMIT ) {
+			if ( $handled > 0 && ( $this->clock )() - $started >= self::TIME_LIMIT ) {
 				break;
 			}
 			if ( in_array( $link->state, array( LinkRepository::STATE_ACTIVE, LinkRepository::STATE_USED ), true ) ) {

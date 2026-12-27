@@ -13,6 +13,7 @@ use Performant\TemporaryLogin\Links\CreateRequest;
 use Performant\TemporaryLogin\Links\LinkFactory;
 use Performant\TemporaryLogin\Links\LinkRepository;
 use Performant\TemporaryLogin\Links\Revoker;
+use Performant\TemporaryLogin\Locale\LocaleChoice;
 use WP_Error;
 
 /**
@@ -49,6 +50,9 @@ final class Cli {
 	 *
 	 * [--redirect=<path>]
 	 * : A path on this site to land on.
+	 *
+	 * [--locale=<locale>]
+	 * : A language installed on this site, such as de_DE, or site-default. Default site-default.
 	 *
 	 * [--confirm-administrator]
 	 * : Required for the administrator role.
@@ -140,9 +144,22 @@ final class Cli {
 			(int) $hours * HOUR_IN_SECONDS,
 			$uses,
 			$assoc['redirect'] ?? '',
-			isset( $assoc['confirm-administrator'] )
+			isset( $assoc['confirm-administrator'] ),
+			$this->locale_option( $assoc )
 		);
 		return ( new LinkFactory() )->create( $creator, $request );
+	}
+
+	/**
+	 * The --locale value, as typed. A bare --locale is true in WP-CLI; it becomes '' so LocaleChoice refuses it.
+	 *
+	 * @param array<string,string|bool> $assoc Named args.
+	 */
+	private function locale_option( array $assoc ): string {
+		if ( ! isset( $assoc['locale'] ) ) {
+			return LocaleChoice::SITE_DEFAULT;
+		}
+		return is_string( $assoc['locale'] ) ? $assoc['locale'] : '';
 	}
 
 	/**

@@ -42,6 +42,21 @@ class NoContentWritesTest extends LinkTestCase {
 		$this->assertSame( $before, $this->checksum() );
 	}
 
+	public function test_locale_link_changes_no_content_and_no_schema() {
+		global $wpdb;
+		$de      = static fn() => array( 'de_DE' );
+		add_filter( 'get_available_languages', $de );
+		$columns = $wpdb->get_results( 'SHOW COLUMNS FROM ' . \Performant\TemporaryLogin\Lifecycle\Schema::current_tables()['links'], ARRAY_A ); // phpcs:ignore WordPress.DB
+		$admin   = $this->admin();
+		$before  = $this->checksum();
+		$result  = ( new LinkFactory( $this->repo ) )->create( $admin, new CreateRequest( 'Helper', 'editor', DAY_IN_SECONDS, 1, '', false, 'de_DE' ) );
+		remove_filter( 'get_available_languages', $de );
+		$this->assertIsArray( $result );
+		$this->assertSame( $before, $this->checksum() );
+		$this->assertSame( $columns, $wpdb->get_results( 'SHOW COLUMNS FROM ' . \Performant\TemporaryLogin\Lifecycle\Schema::current_tables()['links'], ARRAY_A ) ); // phpcs:ignore WordPress.DB
+		$this->assertSame( '1', get_option( 'perftl_db_version' ) );
+	}
+
 	public function test_removal_changes_only_reassigned_post_authors() {
 		$creator = $this->admin();
 		$user    = self::factory()->user->create( array( 'role' => 'editor' ) );

@@ -115,3 +115,15 @@ export function securityProbe( action: 'on' | 'off' ): void {
 			: 'rm -f wp-content/mu-plugins/perftl-security-probe.php'
 	);
 }
+
+/**
+ * Test-only: makes de_DE an installed language (tests/e2e/fixtures/languages.php), through core's
+ * get_available_languages filter, since the lab can't download one.
+ */
+export function fakeLanguages( on: boolean ): void {
+	testsCli(
+		on
+			? 'mkdir -p wp-content/mu-plugins && cp wp-content/plugins/performant-temporary-login/tests/e2e/fixtures/languages.php wp-content/mu-plugins/perftl-languages.php'
+			: 'rm -f wp-content/mu-plugins/perftl-languages.php'
+	);
+}

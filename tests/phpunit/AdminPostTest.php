@@ -33,8 +33,8 @@ class AdminPostTest extends LinkTestCase {
 	/**
 	 * Run the handler and return its exception message.
 	 *
-	 * @param array<string,string> $data  Posted fields.
-	 * @param bool                 $nonce Whether to add a valid nonce.
+	 * @param array<string,string|string[]> $data  Posted fields.
+	 * @param bool                          $nonce Whether to add a valid nonce.
 	 */
 	private function post( array $data, bool $nonce = true ): string {
 		$defaults = array(
@@ -69,6 +69,50 @@ class AdminPostTest extends LinkTestCase {
 		$this->assertSame( 1, substr_count( $out, 'action=perftl&#038;t=' ) + substr_count( $out, 'action=perftl&amp;t=' ) + substr_count( $out, 'action=perftl&t=' ) );
 		$this->assertStringContainsString( 'no-store', wp_get_nocache_headers()['Cache-Control'] );
 		$this->assertSame( 1, $this->links() );
+	}
+
+	public function test_posted_language_sets_the_users_locale() {
+		wp_set_current_user( $this->admin()->ID );
+		add_filter( 'get_available_languages', fn() => array( 'de_DE' ) );
+		$this->assertStringStartsWith( 'die:200:', $this->post( array( 'locale' => 'de_DE' ) ) );
+		$this->assertSame( 'de_DE', get_user_by( 'id', $this->repo->page( 1, 1 )[0]->user_id )->locale );
+	}
+
+	public function test_no_language_field_means_site_default() {
+		wp_set_current_user( $this->admin()->ID );
+		$this->assertStringStartsWith( 'die:200:', $this->post( array() ) );
+		$this->assertSame( '', get_user_by( 'id', $this->repo->page( 1, 1 )[0]->user_id )->locale );
+	}
+
+	/**
+	 * Values a forged POST could carry in the language field.
+	 *
+	 * @return array<string,array{0:string|string[]}>
+	 */
+	public static function forged_locales(): array {
+		return array(
+			'not installed' => array( 'es_ES' ),
+			'space'         => array( ' ' ),
+			'trailing'      => array( 'de_DE ' ),
+			'empty'         => array( '' ),
+			'array'         => array( array( 'de_DE' ) ),
+		);
+	}
+
+	/**
+	 * A forged language creates nothing and the value is not echoed in the redirect.
+	 *
+	 * @dataProvider forged_locales
+	 * @param string|string[] $value Forged value.
+	 */
+	public function test_forged_language_is_refused( $value ) {
+		wp_set_current_user( $this->admin()->ID );
+		add_filter( 'get_available_languages', fn() => array( 'de_DE' ) );
+		$out = $this->post( array( 'locale' => $value ) );
+		$this->assertStringContainsString( 'perftl_error=locale', $out );
+		$this->assertStringNotContainsString( 'de_DE', $out );
+		$this->assertStringNotContainsString( 'es_ES', $out );
+		$this->assertSame( 0, $this->links() );
 	}
 
 	public function test_administrator_needs_the_tick() {

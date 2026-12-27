@@ -9,6 +9,7 @@ namespace Performant\TemporaryLogin\Admin;
 
 use Performant\TemporaryLogin\Lifecycle\Lifecycle;
 use Performant\TemporaryLogin\Links\LinkRepository;
+use Performant\TemporaryLogin\Locale\LocaleChoice;
 use Performant\TemporaryLogin\Roles\RoleGuard;
 
 /**
@@ -173,6 +174,7 @@ final class AdminScreen {
 			'admin_confirm' => __( 'Tick the box to confirm a link with the Administrator role.', 'performant-temporary-login' ),
 			'expiry'        => __( 'Choose an expiry from 1 hour up to the longest allowed.', 'performant-temporary-login' ),
 			'uses'          => __( 'Choose once, or until it expires.', 'performant-temporary-login' ),
+			'locale'        => __( 'Choose a language from the Language list.', 'performant-temporary-login' ),
 			'redirect'      => __( 'The redirect must be a path on this site, such as /wp-admin/.', 'performant-temporary-login' ),
 		);
 		$message  = $messages[ $code ] ?? __( 'The temporary login could not be created. Nothing was left behind.', 'performant-temporary-login' );
@@ -215,6 +217,8 @@ final class AdminScreen {
 			14 * DAY_IN_SECONDS => __( '14 days', 'performant-temporary-login' ),
 		);
 		$max    = defined( 'PERFTL_MAX_EXPIRY_DAYS' ) && is_int( PERFTL_MAX_EXPIRY_DAYS ) && PERFTL_MAX_EXPIRY_DAYS >= 1 && PERFTL_MAX_EXPIRY_DAYS <= 13 ? PERFTL_MAX_EXPIRY_DAYS * DAY_IN_SECONDS : 14 * DAY_IN_SECONDS;
+
+		$languages = get_available_languages();
 		?>
 		<h2><?php esc_html_e( 'Create a link', 'performant-temporary-login' ); ?></h2>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -245,6 +249,11 @@ final class AdminScreen {
 				<tr><th scope="row"><?php esc_html_e( 'Uses', 'performant-temporary-login' ); ?></th>
 					<td><label><input type="radio" name="uses" value="1" checked> <?php esc_html_e( 'Once (recommended)', 'performant-temporary-login' ); ?></label><br>
 					<label><input type="radio" name="uses" value="0"> <?php esc_html_e( 'Until it expires', 'performant-temporary-login' ); ?></label></td></tr>
+				<tr><th scope="row"><label for="perftl-locale"><?php esc_html_e( 'Language', 'performant-temporary-login' ); ?></label></th>
+					<td><?php echo self::language_select( $languages ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built by core's wp_dropdown_languages(). ?>
+					<?php if ( ! $languages && 'en_US' === get_locale() ) : ?>
+						<p class="description"><?php esc_html_e( 'Install a language under Settings → General to choose one.', 'performant-temporary-login' ); ?></p>
+					<?php endif; ?></td></tr>
 				<tr><th scope="row"><label for="perftl-redirect"><?php esc_html_e( 'After sign-in, go to (optional)', 'performant-temporary-login' ); ?></label></th>
 					<td><input type="text" id="perftl-redirect" name="redirect_path" class="regular-text" placeholder="/wp-admin/">
 					<p class="description"><?php esc_html_e( 'A path on this site, such as /wp-admin/edit.php.', 'performant-temporary-login' ); ?></p></td></tr>
@@ -253,5 +262,34 @@ final class AdminScreen {
 			<p class="description"><?php esc_html_e( 'The link is shown once. Anyone who has it can sign in until it is used or expires.', 'performant-temporary-login' ); ?></p>
 		</form>
 		<?php
+	}
+
+	/**
+	 * The Language select: "Site default" plus the installed languages, by locale code (SPEC §6.7: no
+	 * request to fetch native names).
+	 *
+	 * @param string[] $languages Installed locales.
+	 */
+	private static function language_select( array $languages ): string {
+		return wp_dropdown_languages(
+			array(
+				'id'                          => 'perftl-locale',
+				'name'                        => 'locale',
+				'languages'                   => $languages,
+				// Core fetches its translation list when this is empty (a request off the site); en_US is always known.
+				'translations'                => array(
+					'en_US' => array(
+						'language'    => 'en_US',
+						'native_name' => 'English (United States)',
+					),
+				),
+				'selected'                    => LocaleChoice::SITE_DEFAULT,
+				'show_available_translations' => false,
+				'show_option_site_default'    => true,
+				'show_option_en_us'           => 'en_US' !== get_locale(),
+				'explicit_option_en_us'       => true,
+				'echo'                        => false,
+			)
+		);
 	}
 }

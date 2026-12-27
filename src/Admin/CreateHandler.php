@@ -9,6 +9,7 @@ namespace Performant\TemporaryLogin\Admin;
 
 use Performant\TemporaryLogin\Links\CreateRequest;
 use Performant\TemporaryLogin\Links\LinkFactory;
+use Performant\TemporaryLogin\Locale\LocaleChoice;
 
 /**
  * Handles admin_post_perftl_create. The link is rendered on this response only: carrying it over a
@@ -71,9 +72,21 @@ final class CreateHandler {
 			(int) $text( 'expiry' ),
 			'0' === $text( 'uses' ) ? 0 : ( '1' === $text( 'uses' ) ? 1 : -1 ),
 			$text( 'redirect_path' ),
-			'1' === $text( 'admin_confirm' )
+			'1' === $text( 'admin_confirm' ),
+			$this->posted_locale()
 		);
 		// phpcs:enable
+	}
+
+	/**
+	 * The posted language, as is: a forged ' ' or 'de_DE ' is refused by LocaleChoice, not repaired.
+	 */
+	private function posted_locale(): string {
+		if ( ! isset( $_POST['locale'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- checked in handle().
+			return LocaleChoice::SITE_DEFAULT;
+		}
+		$value = wp_unslash( $_POST['locale'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- compared with the installed list, never used.
+		return is_scalar( $value ) ? (string) $value : '';
 	}
 
 	/**

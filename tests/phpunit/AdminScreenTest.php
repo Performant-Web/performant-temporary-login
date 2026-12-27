@@ -22,6 +22,12 @@ class AdminScreenTest extends LinkTestCase {
 		return (string) ob_get_clean();
 	}
 
+	private function render_current(): void {
+		ob_start();
+		AdminScreen::render();
+		ob_end_clean();
+	}
+
 	private function fill( int $n ): void {
 		for ( $i = 1; $i <= $n; $i++ ) {
 			$this->make(
@@ -117,6 +123,72 @@ class AdminScreenTest extends LinkTestCase {
 		AdminScreen::render();
 		ob_end_clean();
 		$this->assertLessThanOrEqual( 12, $wpdb->num_queries - $before );
+	}
+
+	/**
+	 * The option values of the Language select, and whether the hint shows.
+	 *
+	 * @return array{0:string[],1:string,2:bool}
+	 */
+	private function language_options(): array {
+		$html = $this->render();
+		preg_match( '/<select[^>]*id="perftl-locale".*?<\/select>/s', $html, $select );
+		$this->assertNotEmpty( $select );
+		preg_match_all( '/<option value="([^"]*)"/', $select[0], $values );
+		preg_match( '/<option value="([^"]*)"[^>]*selected/', $select[0], $selected );
+		return array( $values[1], $selected[1] ?? '', str_contains( $html, 'Install a language under Settings' ) );
+	}
+
+	public function test_language_field_without_languages_has_the_hint() {
+		add_filter( 'get_available_languages', '__return_empty_array' );
+		list( $values, $selected, $hint ) = $this->language_options();
+		$this->assertSame( array( 'site-default' ), $values );
+		$this->assertSame( 'site-default', $selected );
+		$this->assertTrue( $hint );
+		$this->assertStringContainsString( 'Install a language under Settings → General to choose one.', $this->render() );
+	}
+
+	public function test_language_field_lists_installed_languages() {
+		add_filter( 'get_available_languages', fn() => array( 'de_DE', 'fr_FR' ) );
+		list( $values, $selected, $hint ) = $this->language_options();
+		$this->assertSame( array( 'site-default', 'de_DE', 'fr_FR' ), $values );
+		$this->assertSame( 'site-default', $selected );
+		$this->assertFalse( $hint );
+
+		add_filter( 'locale', fn() => 'de_DE' );
+		list( $values ) = $this->language_options();
+		$this->assertSame( array( 'site-default', 'en_US', 'de_DE', 'fr_FR' ), $values );
+	}
+
+	public function test_twenty_languages_cost_no_extra_queries_and_little_time() {
+		global $wpdb;
+		wp_set_current_user( $this->admin()->ID );
+		add_filter( 'get_available_languages', '__return_empty_array' );
+		$this->render(); // Warm the caches, so the two counts compare like with like.
+		$before = $wpdb->num_queries;
+		$this->render_current();
+		$none = $wpdb->num_queries - $before;
+
+		$twenty = array();
+		for ( $i = 10; $i < 30; $i++ ) {
+			$twenty[] = 'xx_' . chr( 65 + $i % 26 ) . chr( 65 + $i % 7 );
+		}
+		add_filter( 'get_available_languages', fn() => $twenty );
+		$before = $wpdb->num_queries;
+		$this->render_current();
+		$this->assertSame( $none, $wpdb->num_queries - $before );
+		$this->assertLessThanOrEqual( 12, $wpdb->num_queries - $before );
+
+		$method = new \ReflectionMethod( AdminScreen::class, 'language_select' );
+		$start  = hrtime( true );
+		$method->invoke( null, $twenty );
+		$this->assertLessThanOrEqual( 5.0, ( hrtime( true ) - $start ) / 1e6 );
+	}
+
+	public function test_locale_error_notice() {
+		$_GET['perftl_error'] = 'locale';
+		$this->assertStringContainsString( 'Choose a language from the Language list.', $this->render() );
+		unset( $_GET['perftl_error'] );
 	}
 
 	public function test_script_only_on_our_screen() {

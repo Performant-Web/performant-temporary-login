@@ -30,6 +30,7 @@ class ReadmeTest extends TestCase {
 			array( 'This page has expired. Open the link again.' ),
 			array( 'Tick the box to confirm a link with the Administrator role.' ),
 			array( 'The redirect must be a path on this site, such as /wp-admin/.' ),
+			array( 'Choose a language from the Language list.' ),
 		);
 	}
 
@@ -64,7 +65,8 @@ class ReadmeTest extends TestCase {
 		$source = $this->read( 'src/Login/LoginEndpoint.php' )
 			. $this->read( 'src/Login/RateLimiter.php' )
 			. $this->read( 'src/Links/LinkFactory.php' )
-			. $this->read( 'src/Admin/AdminScreen.php' );
+			. $this->read( 'src/Admin/AdminScreen.php' )
+			. $this->read( 'src/Locale/LocaleChoice.php' );
 		$this->assertStringContainsString( $message, $source );
 	}
 

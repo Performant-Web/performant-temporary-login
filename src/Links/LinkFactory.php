@@ -7,6 +7,7 @@
 
 namespace Performant\TemporaryLogin\Links;
 
+use Performant\TemporaryLogin\Locale\LocaleChoice;
 use Performant\TemporaryLogin\Log\UseLog;
 use Performant\TemporaryLogin\Roles\RoleGuard;
 use Performant\TemporaryLogin\Token\TokenService;
@@ -92,7 +93,8 @@ final class LinkFactory {
 		if ( ! $this->redirect_ok( $request->redirect_path, $creator ) ) {
 			return new WP_Error( 'perftl_redirect', __( 'The redirect must be a path on this site, such as /wp-admin/.', 'performant-temporary-login' ) );
 		}
-		return null;
+		$locale = LocaleChoice::resolve( $request->locale );
+		return is_wp_error( $locale ) ? $locale : null;
 	}
 
 	/**
@@ -143,7 +145,7 @@ final class LinkFactory {
 	 * @return array{link_id:int,user_id:int,url:string}|WP_Error
 	 */
 	private function make( WP_User $creator, CreateRequest $request, string $name ): array|WP_Error {
-		$user_id = $this->insert_user( $name );
+		$user_id = $this->insert_user( $name, LocaleChoice::SITE_DEFAULT === $request->locale ? '' : $request->locale );
 		if ( 0 === $user_id ) {
 			return $this->failed();
 		}
@@ -189,10 +191,11 @@ final class LinkFactory {
 	/**
 	 * Insert the role-less user. An email WordPress refuses is retried once with a reserved address.
 	 *
-	 * @param string $name Display name.
+	 * @param string $name   Display name.
+	 * @param string $locale Locale to store; '' follows the site.
 	 * @return int User id, or 0.
 	 */
-	private function insert_user( string $name ): int {
+	private function insert_user( string $name, string $locale ): int {
 		for ( $try = 0; $try < 5; $try++ ) {
 			$login = 'perftl-' . strtolower( wp_generate_password( 12, false ) );
 			if ( 1 !== preg_match( '/^perftl-[a-z0-9]{12}$/', $login ) || username_exists( $login ) ) {
@@ -205,6 +208,7 @@ final class LinkFactory {
 				'nickname'     => $name,
 				'user_email'   => '',
 				'role'         => '',
+				'locale'       => $locale,
 			);
 			$id   = wp_insert_user( $data );
 			if ( is_wp_error( $id ) ) {

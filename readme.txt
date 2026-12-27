@@ -77,6 +77,18 @@ A link for the Administrator role needs the tick-box on the creation screen. It 
 
 The page to open after sign-in must be a path on this site. Enter a path that starts with /, not a full address on another site.
 
+= Choose a language from the Language list. =
+
+The language chosen for the link is not installed on this site, or a value was typed by hand in WP-CLI. Pick a language from the Language list on the creation screen, or install the language under Settings → General first. In WP-CLI, use a locale code from `wp language core list --status=installed`.
+
+= Can the temporary user see the dashboard in another language? =
+
+Yes, in the admin screens. Install the language under Settings → General first, then choose it in the Language list when you make the link. The temporary user then sees the admin screens in that language, and so do REST requests that ask for the user's language. The front end of the site, including the toolbar shown there, stays in the site's language: that is how WordPress itself works for every user.
+
+= Which language is the confirm page in? =
+
+The site's language. Nobody is signed in yet when the link is opened, so the link's language starts only after Sign in.
+
 = My two-factor plugin is skipped. =
 
 Signing in with a temporary link skips any second sign-in step by design. A plugin that blocks the `perftl` action also blocks the link.

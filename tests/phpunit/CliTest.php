@@ -126,4 +126,51 @@ class CliTest extends LinkTestCase {
 		wp_set_current_user( 0 );
 		$this->assertWPError( ( new Cli() )->revoke_links( array( 1 ), false ) );
 	}
+
+	public function german_only(): array {
+		return array( 'de_DE' );
+	}
+
+	public function test_an_installed_locale_becomes_the_users_locale() {
+		add_filter( 'get_available_languages', array( $this, 'german_only' ) );
+		$result = $this->create_as_admin( array( 'locale' => 'de_DE' ) );
+		remove_filter( 'get_available_languages', array( $this, 'german_only' ) );
+
+		$this->assertIsArray( $result );
+		$user_id = $this->repo->find( $result['link_id'] )->user_id;
+		$this->assertSame( 'de_DE', get_user_meta( $user_id, 'locale', true ) );
+	}
+
+	public function test_site_default_and_no_locale_store_no_locale() {
+		foreach ( array( array(), array( 'locale' => 'site-default' ) ) as $over ) {
+			$result = $this->create_as_admin( $over );
+			$this->assertIsArray( $result );
+			$user_id = $this->repo->find( $result['link_id'] )->user_id;
+			$this->assertSame( '', get_user_meta( $user_id, 'locale', true ) );
+		}
+	}
+
+	public function test_an_uninstalled_or_forged_locale_is_refused_and_creates_nothing() {
+		add_filter( 'get_available_languages', array( $this, 'german_only' ) );
+		$this->as_user( $this->admin() );
+		$users_before = count_users()['total_users'];
+		$errors       = array();
+		foreach ( array( 'es_ES', '', true, '../de_DE' ) as $locale ) {
+			$errors[] = ( new Cli() )->create_link( array_merge( $this->base(), array( 'locale' => $locale ) ) );
+		}
+		remove_filter( 'get_available_languages', array( $this, 'german_only' ) );
+
+		foreach ( $errors as $error ) {
+			$this->assertWPError( $error );
+			$this->assertSame( 'perftl_locale', $error->get_error_code() );
+		}
+		$this->assertSame( 0, $this->repo->count() );
+		$this->assertSame( $users_before, count_users()['total_users'] );
+	}
+
+	public function test_the_create_docblock_lists_the_locale_option() {
+		$doc = ( new \ReflectionMethod( Cli::class, 'create' ) )->getDocComment();
+		$this->assertStringContainsString( '[--locale=<locale>]', $doc );
+		$this->assertStringContainsString( ': A language installed on this site, such as de_DE, or site-default. Default site-default.', $doc );
+	}
 }

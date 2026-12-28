@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall. Removes the tables, option, transients and event (SPEC §14); the work is in Lifecycle::uninstall().
+ * Uninstall. Removes left-behind users, tables (the log too unless keep data is ticked), options, transients and event (SPEC §14); the work is in Lifecycle::uninstall().
  *
  * @package Performant\TemporaryLogin
  */

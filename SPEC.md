@@ -179,7 +179,7 @@ All free.
 19. `Admin\Diagnostics`: the plain-text support block on the Diagnostics tab and in Site Health → Info; built only there; holds no token, hash, name, email, address or redirect path (C8).
 20. **v0.2** `LocaleChoice`: lists the installed languages (`get_available_languages()`), validates a chosen locale against that list, and returns the value `LinkFactory` stores as the temporary user's `locale`. No query, no write of its own.
 
-Supporting classes in `src/` that have no job of their own in the list above (added as the code grew, 2026-12-28): `Link` and `CreateRequest` (value objects), `Schema` (table names and `CREATE TABLE`), `UserRemover` (the removal used by 10, 11 and 14), `Admin\CreateHandler` and `Admin\RevokeHandler` (admin-post handlers behind 14), `Admin\LinksTable` and `Admin\LogTable` (list tables behind 14), `Plugin` (boot), `Requirements` and `Autoloader` (bootstrap).
+Supporting classes in `src/` that have no job of their own in the list above (added as the code grew, 2026-12-28): `Link` and `CreateRequest` (value objects), `Schema` (table names and `CREATE TABLE`), `UserRemover` (the removal used by 10, 11 and 14), `Admin\CreateHandler` and `Admin\RevokeHandler` (admin-post handlers behind 14), `Admin\LinksTable` and `Admin\LogTable` (list tables behind 14), `Lifecycle\KeepData` (the keep-data option and tick box, §14), `Plugin` (boot), `Requirements` and `Autoloader` (bootstrap).
 
 **Data:**
 
@@ -298,7 +298,7 @@ Edge cases to test: a creator demoted after making a link; a link made for a rol
 - **Install:** creates the two tables and the hourly event, and verifies them; a failure shows on our screen, never as a fatal.
 - **Upgrade:** versioned, idempotent migrations (STANDARDS §5.2). v0.1 has none.
 - **Deactivate** (as built, `Lifecycle::deactivate()`): revokes every live link, destroys their sessions, removes their role and then the temporary users (posts reassigned to the creator, or to the lowest-ID administrator), and stops the cron event. Without the plugin nothing would enforce expiry, so no temporary account is left live. Links, the log, the tables and the schema option are kept. If a user cannot be removed, it is left with no role and a note on its link row; the Links list and Site Health show it until it is removed. The hourly cleanup tries again once the plugin is active again.
-- **Uninstall** (as built, `uninstall.php` → `Lifecycle::uninstall()`, per site on a network): drops both tables, deletes the `perftl_db_version` option and the `perftl_` transients, and clears the hourly event. It does **not** yet remove a temporary user still present, or its `perftl_link_id` user meta, and there is no "keep data" tick box. Both are in the design above and are not built: see #98. Deactivation normally removes the temporary users first, so only a user that could not be removed is affected.
+- **Uninstall** (`uninstall.php` → `Lifecycle::uninstall()`, per site on a network): removes any temporary user still present (posts go to the lowest-ID administrator; if there is none, the user is kept, since we never delete content) and its `perftl_link_id` meta, drops both tables, deletes the `perftl_db_version` and `perftl_keep_data` options and the `perftl_` transients, and clears the hourly event. If "Keep the log when the plugin is deleted" is ticked (tick box under the Links list, option `perftl_keep_data`), the log table is kept and everything else is removed. `Lifecycle\KeepData` holds the option and the tick box.
 
 ## 15. Open questions
 

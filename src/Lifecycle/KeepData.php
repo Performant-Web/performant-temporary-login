@@ -56,7 +56,7 @@ final class KeepData {
 		echo '<input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '">';
 		wp_nonce_field( self::ACTION );
 		echo '<p><label><input type="checkbox" name="keep_data" value="1"' . checked( self::is_on(), true, false ) . '> ';
-		echo esc_html__( 'Keep the log when the plugin is deleted. Links and any temporary user still present are always removed.', 'performant-temporary-login' ) . '</label> ';
+		echo esc_html__( 'Keep the log when the plugin is deleted. Everything else is removed.', 'performant-temporary-login' ) . '</label> ';
 		echo '<button type="submit" class="button">' . esc_html__( 'Save', 'performant-temporary-login' ) . '</button></p></form>';
 	}
 }

@@ -38,10 +38,10 @@ Removed:
 - Every transient whose name starts with `perftl_`.
 - The `perftl_cleanup` cron event.
 
-- Any temporary user still present, and its `perftl_link_id` user meta. Their posts go to the lowest-ID administrator. If the site has no other administrator, that user is kept.
+- Any temporary user still present, and its `perftl_link_id` user meta. Their posts go to the lowest-ID administrator. If the site has no other administrator, that user is kept, and so is its meta, because we never delete content.
 - The `perftl_keep_data` option.
 
-**Keep data:** tick "Keep the log when the plugin is deleted" under the Links list first, and the `perftl_log` table is kept; everything else is still removed.
+**Keep data:** the log holds addresses (`REMOTE_ADDR`), so this keeps personal data on the site until you drop the table. Tick "Keep the log when the plugin is deleted" under the Links list first, and the `perftl_log` table is kept; everything else is still removed.
 
 ## What the plugin writes to the rest of the site
 

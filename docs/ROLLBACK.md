@@ -38,10 +38,10 @@ Removed:
 - Every transient whose name starts with `perftl_`.
 - The `perftl_cleanup` cron event.
 
-**Not removed yet (#98):**
+- Any temporary user still present, and its `perftl_link_id` user meta. Their posts go to the lowest-ID administrator. If the site has no other administrator, that user is kept, and so is its meta, because we never delete content.
+- The `perftl_keep_data` option.
 
-- A temporary user still present on the site, and its `perftl_link_id` user meta. Normally there are none: deactivation removes them first. Only a user that could not be removed is left, and it has no role. Delete it under Users if you find one.
-- There is no "keep data" option: uninstalling always drops the tables.
+**Keep data:** the log holds addresses (`REMOTE_ADDR`), so this keeps personal data on the site until you drop the table. Tick "Keep the log when the plugin is deleted" under the Links list first, and the `perftl_log` table is kept; everything else is still removed.
 
 ## What the plugin writes to the rest of the site
 
@@ -57,7 +57,7 @@ Removed:
 | Deactivation keeps tables, option, rows | `Lifecycle::deactivate()` does not drop or delete them |
 | Deactivation clears the cron event | `Lifecycle::deactivate()` calls `wp_clear_scheduled_hook()` |
 | Uninstall drops both tables, the option, `perftl_` transients and the cron event | `uninstall.php`; `Lifecycle::uninstall_site()` |
-| Uninstall does **not** remove left-behind users or their meta | `Lifecycle::uninstall_site()` has no user step (#98) |
+| Uninstall removes left-behind users and their meta; keep data keeps the log only | `Lifecycle::remove_left_behind_users()`; `Lifecycle\KeepData` |
 | Temporary users get a random login, a random password and no email, or a `.invalid` one | `src/Links/LinkFactory.php` `insert_user()` |
 | Posts reassigned on removal | `src/Cleanup/UserRemover.php` `delete()` and `heir()` |
 | Log stores `REMOTE_ADDR` only | `src/Log/UseLog.php` `address()` |

@@ -142,7 +142,7 @@ All free.
    - [ ] Given rows past 30 days after a link ended, or past 5,000 rows, when cleanup runs, then they are deleted, oldest first.
 6. **F6 Deactivate and uninstall:**
    - [ ] Given live links, when the plugin is deactivated, then every link is revoked, sessions destroyed and temporary users removed (§14).
-   - [ ] Given uninstall, then the leftover scan finds nothing of ours, including tables and cron events. (Built: tables, option, transients, cron event. Not yet built: temporary users left behind and their user meta, #98; this box stays open until then.)
+   - [x] Given uninstall, then the leftover scan finds nothing of ours, including tables and cron events. (Built: tables, options, transients, cron event, and any temporary user left behind with its `perftl_link_id` meta (#98). Exceptions: a user is kept, meta included, when the site has no other administrator to take its posts; the log table is kept when "keep data" is ticked.)
 7. **F7 WP-CLI:** `wp performant-temporary-login create|list|revoke`.
    - [ ] Given the same inputs as F1, then the same rules apply (the creator is `--user=`), and `create` prints the link once.
 
@@ -179,21 +179,22 @@ All free.
 19. `Admin\Diagnostics`: the plain-text support block on the Diagnostics tab and in Site Health → Info; built only there; holds no token, hash, name, email, address or redirect path (C8).
 20. **v0.2** `LocaleChoice`: lists the installed languages (`get_available_languages()`), validates a chosen locale against that list, and returns the value `LinkFactory` stores as the temporary user's `locale`. No query, no write of its own.
 
-Supporting classes in `src/` that have no job of their own in the list above (added as the code grew, 2026-12-28): `Link` and `CreateRequest` (value objects), `Schema` (table names and `CREATE TABLE`), `UserRemover` (the removal used by 10, 11 and 14), `Admin\CreateHandler` and `Admin\RevokeHandler` (admin-post handlers behind 14), `Admin\LinksTable` and `Admin\LogTable` (list tables behind 14), `Plugin` (boot), `Requirements` and `Autoloader` (bootstrap).
+Supporting classes in `src/` that have no job of their own in the list above (added as the code grew, 2026-12-28): `Link` and `CreateRequest` (value objects), `Schema` (table names and `CREATE TABLE`), `UserRemover` (the removal used by 10, 11 and 14), `Admin\CreateHandler` and `Admin\RevokeHandler` (admin-post handlers behind 14), `Admin\LinksTable` and `Admin\LogTable` (list tables behind 14), `Lifecycle\KeepData` (the keep-data option and tick box, §14), `Plugin` (boot), `Requirements` and `Autoloader` (bootstrap).
 
 **Data:**
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
 | Links: id, user id, creator id, role, token hash (64 hex), created, expires (UTC unix), uses allowed, uses made, last use, redirect path, state (`active`, `used`, `expired`, `revoked`), removal note | table `{prefix}perftl_links`, index on user id, state, expires | none | yes |
-| Log: id, time, event, link id, creator id, address (`REMOTE_ADDR` only) | table `{prefix}perftl_log`, index on time, link id | none | yes |
-| Temporary user marker | user meta `perftl_link_id` | — | partly: users are removed on revoke, expiry cleanup and deactivation; uninstall does not yet remove a user left behind, or this meta (#98) |
+| Log: id, time, event, link id, creator id, address (`REMOTE_ADDR` only) | table `{prefix}perftl_log`, index on time, link id | none | yes, unless "keep data" is ticked: then the log table stays, with its addresses, until the site owner drops it |
+| Keep data | option `perftl_keep_data` (`'1'` when ticked), autoload off | off (option absent) | yes |
+| Temporary user marker | user meta `perftl_link_id` | — | yes: users are removed on revoke, expiry cleanup, deactivation and uninstall, and the meta goes with the user; the one exception is a user kept at uninstall because the site has no other administrator, whose meta stays with it |
 | Failed-attempt counters | transients, 15 minutes | — | yes |
 | Schema version | option `perftl_db_version`, autoload off | — | yes |
 
 Columns (v0.1, `Lifecycle::DB_VERSION = '1'`): links `id`, `user_id`, `creator_id` (BIGINT UNSIGNED), `role` (VARCHAR 100), `token_hash` (CHAR 64), `created_at`, `expires_at`, `last_used_at` (BIGINT UNSIGNED, UTC unix; `last_used_at` 0 = never), `uses_allowed` (INT UNSIGNED; 1 = once, 0 = until expiry), `uses_made` (INT UNSIGNED), `redirect_path` (VARCHAR 255), `state` (VARCHAR 10), `removal_note` (VARCHAR 255); keys `user_id`, `state_expires` (`state`, `expires_at`). Log `id`, `logged_at` (BIGINT UNSIGNED), `event` (VARCHAR 20), `link_id`, `creator_id` (BIGINT UNSIGNED), `address` (VARCHAR 45); keys `logged_at`, `link_id`. The version is written only after both tables are verified present.
 
-No settings page. Limits (14 days, 30 days, 5,000 rows) are constants; a constant may lower a limit, never raise it. `PERFTL_MAX_EXPIRY_DAYS` (integer 1 to 13) lowers the 14-day expiry maximum; any other value is ignored.
+No settings page; the only setting is the "keep data" tick box under the Links list (§14). Limits (14 days, 30 days, 5,000 rows) are constants; a constant may lower a limit, never raise it. `PERFTL_MAX_EXPIRY_DAYS` (integer 1 to 13) lowers the 14-day expiry maximum; any other value is ignored.
 
 **Token:** 32 bytes from `random_bytes`, base64url (43 characters), as `<link id>.<secret>`. Only `hash('sha256', secret)` is stored: the secret already has 256 bits of entropy, so a slow hash adds nothing. The row is found by id and compared with `hash_equals`.
 
@@ -290,7 +291,7 @@ Edge cases to test: a creator demoted after making a link; a link made for a rol
 ### Outside connections and personal data
 
 - External requests: none. Nothing is sent from the site.
-- Personal data stored: the temporary user has a display name the creator typed and no email; the log holds the address (`REMOTE_ADDR`) of whoever created, used or revoked a link, kept 30 days after the link ends, never sent anywhere. Exporter and eraser are registered for the creator's user (rows whose `creator_id` is the email's user): the exporter lists each row's time, event, link and address; the eraser blanks the address and keeps the rows, which go by retention (provisional, #35); the address of a helper with no account on the site cannot be matched to a request, and retention is the control. The policy text says so.
+- Personal data stored: the temporary user has a display name the creator typed and no email; the log holds the address (`REMOTE_ADDR`) of whoever created, used or revoked a link, kept 30 days after the link ends, never sent anywhere. If the site owner ticks "keep data", the log table stays after the plugin is deleted, with no retention job to trim it; it is still never sent anywhere. Exporter and eraser are registered for the creator's user (rows whose `creator_id` is the email's user): the exporter lists each row's time, event, link and address; the eraser blanks the address and keeps the rows, which go by retention (provisional, #35); the address of a helper with no account on the site cannot be matched to a request, and retention is the control. The policy text says so.
 - Capability, nonce, sanitisation and escaping: creation and revoke need `create_users` and `promote_users` plus a nonce; all output escaped late; the redirect path goes through `wp_validate_redirect` and must be on this site; SQL only through `$wpdb->prepare()`; the single-use update is one `UPDATE ... WHERE uses < allowed AND state = 'active' AND expires > now` checked by rows affected.
 
 ## 14. Install, upgrade, deactivate, uninstall
@@ -298,7 +299,7 @@ Edge cases to test: a creator demoted after making a link; a link made for a rol
 - **Install:** creates the two tables and the hourly event, and verifies them; a failure shows on our screen, never as a fatal.
 - **Upgrade:** versioned, idempotent migrations (STANDARDS §5.2). v0.1 has none.
 - **Deactivate** (as built, `Lifecycle::deactivate()`): revokes every live link, destroys their sessions, removes their role and then the temporary users (posts reassigned to the creator, or to the lowest-ID administrator), and stops the cron event. Without the plugin nothing would enforce expiry, so no temporary account is left live. Links, the log, the tables and the schema option are kept. If a user cannot be removed, it is left with no role and a note on its link row; the Links list and Site Health show it until it is removed. The hourly cleanup tries again once the plugin is active again.
-- **Uninstall** (as built, `uninstall.php` → `Lifecycle::uninstall()`, per site on a network): drops both tables, deletes the `perftl_db_version` option and the `perftl_` transients, and clears the hourly event. It does **not** yet remove a temporary user still present, or its `perftl_link_id` user meta, and there is no "keep data" tick box. Both are in the design above and are not built: see #98. Deactivation normally removes the temporary users first, so only a user that could not be removed is affected.
+- **Uninstall** (`uninstall.php` → `Lifecycle::uninstall()`, per site on a network): removes any temporary user still present (posts go to the lowest-ID administrator; if there is none, the user is kept, since we never delete content) and its `perftl_link_id` meta, drops both tables, deletes the `perftl_db_version` and `perftl_keep_data` options and the `perftl_` transients, and clears the hourly event. If "Keep the log when the plugin is deleted" is ticked (tick box under the Links list, option `perftl_keep_data`), the log table is kept and everything else is removed.  `Lifecycle\KeepData` holds the option and the tick box. The tick box sits under the Links list, in its own small form with a Save button, because there is no settings page; the placement was the developer's choice (#98) and is awaiting Mike's decision. The log holds addresses (§13), so keeping it is a choice the site owner makes with the tick box; it is off by default and the label says what it keeps.
 
 ## 15. Open questions
 

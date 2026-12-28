@@ -7,6 +7,7 @@
 
 namespace Performant\TemporaryLogin\Admin;
 
+use Performant\TemporaryLogin\Lifecycle\KeepData;
 use Performant\TemporaryLogin\Lifecycle\Lifecycle;
 use Performant\TemporaryLogin\Links\LinkRepository;
 use Performant\TemporaryLogin\Locale\LocaleChoice;
@@ -29,6 +30,7 @@ final class AdminScreen {
 		add_action( 'admin_enqueue_scripts', array( self::class, 'enqueue' ) );
 		CreateHandler::register();
 		RevokeHandler::register();
+		KeepData::register();
 	}
 
 	/**
@@ -99,6 +101,7 @@ final class AdminScreen {
 		$table = new LinksTable();
 		$table->prepare_items();
 		$table->display();
+		KeepData::render();
 		echo '</div>';
 	}
 
@@ -150,6 +153,7 @@ final class AdminScreen {
 				'revoked'     => __( 'Link revoked.', 'performant-temporary-login' ),
 				/* translators: %d: number of links */
 				'revoked_all' => sprintf( _n( '%d link revoked.', '%d links revoked.', $count, 'performant-temporary-login' ), $count ),
+				'keep_saved'  => __( 'Saved.', 'performant-temporary-login' ),
 				'not_live'    => __( 'That link had already ended.', 'performant-temporary-login' ),
 			);
 			if ( isset( $info[ $kind ] ) ) {

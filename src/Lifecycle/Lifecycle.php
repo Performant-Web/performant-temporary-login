@@ -102,11 +102,17 @@ final class Lifecycle {
 	 */
 	public static function uninstall_site(): void {
 		global $wpdb;
+		$keep_log = KeepData::is_on();
+		self::remove_left_behind_users();
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own tables; names are built from the prefix.
-		foreach ( Schema::current_tables() as $table ) {
+		foreach ( Schema::current_tables() as $name => $table ) {
+			if ( $keep_log && 'log' === $name ) {
+				continue;
+			}
 			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
 		}
 		delete_option( self::OPTION );
+		delete_option( KeepData::OPTION );
 		$wpdb->query(
 			$wpdb->prepare(
 				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
@@ -116,6 +122,47 @@ final class Lifecycle {
 		);
 		// phpcs:enable
 		wp_clear_scheduled_hook( self::CRON_HOOK );
+	}
+
+	/**
+	 * Delete every user that still carries our link meta, giving posts to the lowest-ID administrator.
+	 * A user with nobody to give posts to is kept: we never delete content (SPEC §7).
+	 */
+	private static function remove_left_behind_users(): void {
+		if ( ! function_exists( 'wp_delete_user' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+		}
+		$ids = get_users(
+			array(
+				'meta_key'     => LinkRepository::USER_META, // phpcs:ignore WordPress.DB.SlowDBQuery -- One-off, at uninstall.
+				'meta_compare' => 'EXISTS',
+				'fields'       => 'ID',
+				'number'       => -1,
+			)
+		);
+		foreach ( array_map( 'intval', $ids ) as $id ) {
+			$heirs = get_users(
+				array(
+					'role'    => 'administrator',
+					'orderby' => 'ID',
+					'number'  => 1,
+					'fields'  => 'ID',
+					'exclude' => array( $id ),
+				)
+			);
+			if ( ! $heirs ) {
+				continue;
+			}
+			if ( is_multisite() ) {
+				require_once ABSPATH . 'wp-admin/includes/ms.php';
+				remove_user_from_blog( $id, get_current_blog_id(), (int) $heirs[0] );
+				if ( array() === get_blogs_of_user( $id ) ) {
+					wpmu_delete_user( $id );
+				}
+			} else {
+				wp_delete_user( $id, (int) $heirs[0] );
+			}
+		}
 	}
 
 	/**

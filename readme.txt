@@ -83,7 +83,7 @@ The language chosen for the link is not installed on this site, or a value was t
 
 = Can the temporary user see the dashboard in another language? =
 
-Yes, in the admin screens. Install the language under Settings → General first, then choose it in the Language list when you make the link. The temporary user then sees the admin screens in that language, and so do REST requests that ask for the user's language. The front end of the site, including the toolbar shown there, stays in the site's language: that is how WordPress itself works for every user.
+Yes, in the admin screens. Install the language under Settings → General first, then choose it in the Language list when you make the link. The temporary user then sees the admin screens in that language, and so do REST requests that ask for the user's language. The front end of the site, including the toolbar shown there, stays in the site's language.
 
 = Which language is the confirm page in? =
 

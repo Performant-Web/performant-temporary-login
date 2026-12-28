@@ -34,10 +34,11 @@ README.md
 compose.yaml
 bin
 docker
+docs
 .check-logs
 
 # The developer run checks out the factory and writes sandbox stubs next to the plugin;
 # Plugin Check builds the dist from the live checkout (Fable as Developer, 12-14).
-_factory/
+_factory
 .env
 .env.*

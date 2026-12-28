@@ -7,7 +7,7 @@
 | Slug | `performant-temporary-login` (free on WordPress.org: yes, checked 2026-12-25; the plugin URL redirected to search, which is not proof; recheck before the repo is created) |
 | Status | in review |
 | Category | site-health-performance |
-| Last updated | 2026-12-26 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-temporary-login.md` |
 | Prefix | `perftl_` (options, hooks, tables, user meta); namespace `Performant\TemporaryLogin`; REST none in v0.1; CLI `wp performant-temporary-login` |
@@ -142,7 +142,7 @@ All free.
    - [ ] Given rows past 30 days after a link ended, or past 5,000 rows, when cleanup runs, then they are deleted, oldest first.
 6. **F6 Deactivate and uninstall:**
    - [ ] Given live links, when the plugin is deactivated, then every link is revoked, sessions destroyed and temporary users removed (§14).
-   - [ ] Given uninstall, then the leftover scan finds nothing of ours, including tables and cron events.
+   - [ ] Given uninstall, then the leftover scan finds nothing of ours, including tables and cron events. (Built: tables, option, transients, cron event. Not yet built: temporary users left behind and their user meta, #98; this box stays open until then.)
 7. **F7 WP-CLI:** `wp performant-temporary-login create|list|revoke`.
    - [ ] Given the same inputs as F1, then the same rules apply (the creator is `--user=`), and `create` prints the link once.
 
@@ -179,13 +179,15 @@ All free.
 19. `Admin\Diagnostics`: the plain-text support block on the Diagnostics tab and in Site Health → Info; built only there; holds no token, hash, name, email, address or redirect path (C8).
 20. **v0.2** `LocaleChoice`: lists the installed languages (`get_available_languages()`), validates a chosen locale against that list, and returns the value `LinkFactory` stores as the temporary user's `locale`. No query, no write of its own.
 
+Supporting classes in `src/` that have no job of their own in the list above (added as the code grew, 2026-12-28): `Link` and `CreateRequest` (value objects), `Schema` (table names and `CREATE TABLE`), `UserRemover` (the removal used by 10, 11 and 14), `Admin\CreateHandler` and `Admin\RevokeHandler` (admin-post handlers behind 14), `Admin\LinksTable` and `Admin\LogTable` (list tables behind 14), `Plugin` (boot), `Requirements` and `Autoloader` (bootstrap).
+
 **Data:**
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
 | Links: id, user id, creator id, role, token hash (64 hex), created, expires (UTC unix), uses allowed, uses made, last use, redirect path, state (`active`, `used`, `expired`, `revoked`), removal note | table `{prefix}perftl_links`, index on user id, state, expires | none | yes |
 | Log: id, time, event, link id, creator id, address (`REMOTE_ADDR` only) | table `{prefix}perftl_log`, index on time, link id | none | yes |
-| Temporary user marker | user meta `perftl_link_id` | — | yes (users removed too) |
+| Temporary user marker | user meta `perftl_link_id` | — | partly: users are removed on revoke, expiry cleanup and deactivation; uninstall does not yet remove a user left behind, or this meta (#98) |
 | Failed-attempt counters | transients, 15 minutes | — | yes |
 | Schema version | option `perftl_db_version`, autoload off | — | yes |
 
@@ -195,7 +197,7 @@ No settings page. Limits (14 days, 30 days, 5,000 rows) are constants; a constan
 
 **Token:** 32 bytes from `random_bytes`, base64url (43 characters), as `<link id>.<secret>`. Only `hash('sha256', secret)` is stored: the secret already has 256 bits of entropy, so a slow hash adds nothing. The row is found by id and compared with `hash_equals`.
 
-**Hooks and REST:** no REST routes. Sign-in is `wp-login.php?action=perftl&t=<token>`. Admin POSTs use `admin-post.php` with a nonce and capability check. Filters for developers: `perftl_allowed_roles` (can only remove roles), `perftl_redirect_paths` (`apply_filters( 'perftl_redirect_paths', [ '/' ], $creator )`: a list of allowed path prefixes, default any path on this site; a link's redirect path must start with one). Filter `perftl_remote_address` (`apply_filters( 'perftl_remote_address', $address )`): the address the rate limit counts, for a site behind a reverse proxy; the result must be a valid IP address or it is ignored. Action `perftl_link_used` carries the link id, never the token.
+**Hooks and REST:** no REST routes. Sign-in is `wp-login.php?action=perftl&t=<token>`. Admin POSTs use `admin-post.php` with a nonce and capability check. Filters for developers: `perftl_allowed_roles` (can only remove roles), `perftl_redirect_paths` (`apply_filters( 'perftl_redirect_paths', [ '/' ], $creator )`: a list of allowed path prefixes, default any path on this site; a link's redirect path must start with one). Filter `perftl_remote_address` (`apply_filters( 'perftl_remote_address', $address )`): the address the rate limit counts, for a site behind a reverse proxy; the result must be a valid IP address. Any other result becomes `''`, so every such visitor shares one counter (as built; `RateLimiter::address()`). Action `perftl_link_used` carries the link id, never the token.
 
 **Admin UI:** one submenu under Users, "Temporary Login": list table (empty, loading, error states), a create form, a Log tab. Assets load only there.
 
@@ -295,8 +297,8 @@ Edge cases to test: a creator demoted after making a link; a link made for a rol
 
 - **Install:** creates the two tables and the hourly event, and verifies them; a failure shows on our screen, never as a fatal.
 - **Upgrade:** versioned, idempotent migrations (STANDARDS §5.2). v0.1 has none.
-- **Deactivate:** revokes every live link, destroys their sessions, removes their role and then the temporary users (posts reassigned to the creator), and stops the cron event. Without the plugin nothing would enforce expiry, so no temporary account is left live. Links and the log are kept. If a user cannot be removed, it is left with no role and shown on our screen after reactivation.
-- **Uninstall:** removes tables, options, transients, user meta and cron events, and any temporary user still present, unless "keep data" is ticked, which keeps the log only.
+- **Deactivate** (as built, `Lifecycle::deactivate()`): revokes every live link, destroys their sessions, removes their role and then the temporary users (posts reassigned to the creator, or to the lowest-ID administrator), and stops the cron event. Without the plugin nothing would enforce expiry, so no temporary account is left live. Links, the log, the tables and the schema option are kept. If a user cannot be removed, it is left with no role and a note on its link row; the Links list and Site Health show it until it is removed. The hourly cleanup tries again once the plugin is active again.
+- **Uninstall** (as built, `uninstall.php` → `Lifecycle::uninstall()`, per site on a network): drops both tables, deletes the `perftl_db_version` option and the `perftl_` transients, and clears the hourly event. It does **not** yet remove a temporary user still present, or its `perftl_link_id` user meta, and there is no "keep data" tick box. Both are in the design above and are not built: see #98. Deactivation normally removes the temporary users first, so only a user that could not be removed is affected.
 
 ## 15. Open questions
 
@@ -305,7 +307,7 @@ Edge cases to test: a creator demoted after making a link; a link made for a rol
 3. Whether managed hosts block `wp-login.php?action=perftl`. Resolves: the developer, with a test on the dogfood sites.
 4. Reassigning posts when the creator has since been deleted: assign to the lowest-ID administrator. Resolves: the developer, with the test in §12.
 5. Review bodies behind the titles in §3. Resolves: the developer, before the readme FAQ is written.
-6. **v0.2** Where core applies a user's `locale` for a user who is signed in only through a link (the admin screens, the front end, the toolbar). Resolves: the developer, with a test on the dogfood sites; the readme says only what the test shows.
+6. **v0.2** Where core applies a user's `locale` for a user who is signed in only through a link (the admin screens, the front end, the toolbar). Partly answered 2026-12-28 by reading WordPress 7.2's `determine_locale()`: the user's locale applies in the admin (`is_admin()`) and to JSON requests that pass `_locale=user`; the front end keeps the site's language. The readme says only that. Still open: a check of the toolbar and of a live sign-in on the dogfood sites, which the code reading does not cover. Resolves: the developer.
 7. **v0.2** The confirm page (F2) is shown before sign-in, so it stays in the site's language; showing it in the link's language needs a read of the user's meta on a logged-out request. Resolves: Mike (see the PR's "Decisions for Mike").
 
 ## 16. Sources

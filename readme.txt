@@ -13,9 +13,9 @@ Give a support person a sign-in link for a set time, with a role, an expiry and 
 
 Performant Temporary Login gives someone a sign-in link for a set time, with a role you choose, an expiry and a log. You can revoke the link at once. No password is shared.
 
-Under Users → Temporary Login, create a sign-in link for a role you hold: name, role, expiry and one use or until expiry. Expiry is between 1 hour and 14 days. The link is shown once, with a Copy button, and every link is listed with its state. Opening the link shows a confirm page; pressing Sign in uses the link and signs the temporary user in.
+Under Users → Temporary Login, create a sign-in link for a role you hold: name, role, expiry and one use or until expiry. Expiry is between 1 hour and 14 days. You can also choose a page on this site to open after sign-in, and a language for the temporary user from the languages installed here. The link is shown once, with a Copy button, and every link is listed with its state. Opening the link shows a confirm page; pressing Sign in uses the link and signs the temporary user in.
 
-WP-CLI does the same with three commands: `wp performant-temporary-login create` (prints the link once), `list` and `revoke`. Run them with `--user=<an administrator>`.
+WP-CLI does the same with three commands: `wp performant-temporary-login create` (prints the link once), `list` and `revoke`. Run them with `--user=<an administrator>`. `create` also takes `--locale=` for the language.
 
 **What you see as the owner.** Every live link on one screen, with who it is for, its role, expiry and uses. Revoke ends one link at once; Revoke all ends them all. The Log tab shows every create, sign-in, refusal, revoke and expiry, newest first. Site Health reports any temporary user that could not be removed.
 
@@ -83,7 +83,7 @@ The language chosen for the link is not installed on this site, or a value was t
 
 = Can the temporary user see the dashboard in another language? =
 
-Yes, in the admin screens. Install the language under Settings → General first, then choose it in the Language list when you make the link. The temporary user then sees the admin screens in that language, and so do REST requests that ask for the user's language. The front end of the site, including the toolbar shown there, stays in the site's language.
+Yes, in the admin screens. Install the language under Settings → General first, then choose it in the Language list when you make the link. The temporary user then sees the admin screens in that language, and so do REST requests that ask for the user's language with `_locale=user`. The front end of the site, including the toolbar shown there, stays in the site's language.
 
 = Which language is the confirm page in? =
 
@@ -116,15 +116,18 @@ Open Users → Temporary Login → Diagnostics, press Copy diagnostics and paste
 == Changelog ==
 
 = 0.1.0 =
-* In development.
-* Every hour, links past their expiry end and their temporary users are removed; a user that could not be removed is shown in the list with the reason.
-* Diagnostics tab and Site Health → Info section: a plain-text block to paste into a support request, with nothing personal in it.
-* Site Health warns while a temporary user could not be removed.
-* Users → Temporary Login: create a link, see it once, list all links.
-* Log tab: every create, sign-in, refusal, revoke, expiry and removal, newest first, 50 to a page.
-* Opening a link shows a confirm page; pressing Sign in uses the link and signs the temporary user in.
-* If the browser is already signed in as someone else, the confirm page says so and Sign in ends that session first.
+* First release.
+* Users → Temporary Login: create a sign-in link with a name, a role, an expiry (1 hour to 14 days) and one use or until it expires. The link is shown once, with a Copy button.
+* Optionally, a page on this site to open after sign-in, and a language for the temporary user, chosen from the languages installed on the site.
+* Opening a link shows a confirm page first, so a chat or email preview cannot use it up. Pressing Sign in uses the link and signs the temporary user in.
+* If the browser is already signed in as someone else, the confirm page says so, and Sign in ends that session first.
+* Every live link is listed with its state. Revoke one link, or all of them, at once; their temporary users are signed out and removed.
+* A link past its expiry stops working on the next request, whatever page is opened. An hourly cleanup removes its temporary user. A user that could not be removed is shown in the list with the reason, and Site Health warns until it is gone.
+* After 10 refused attempts from one address within 15 minutes, that address is blocked until the 15 minutes end.
 * A temporary user, whatever their role, cannot add, edit, promote or delete users (their own profile included), make links, use application passwords, or sign in or reset with a password.
-* Revoke one link, or all of them, from the list; the temporary users are signed out and removed at once.
-* The log keeps each link's events for 30 days after the link ends, and at most 5,000 rows, oldest deleted first.
+* Deactivating the plugin revokes every live link.
+* Log tab: every create, sign-in, refusal, revoke, expiry and removal, newest first, 50 to a page. The log keeps a link's events for 30 days after its last event, and at most 5,000 rows, oldest deleted first.
+* WP-CLI: `create`, `list` and `revoke`.
+* Diagnostics tab and Site Health → Info: a plain-text block to paste into a support request. It holds no link, name, email or address.
 * Privacy: Tools → Export Personal Data lists a creator's log rows; Erase Personal Data blanks their addresses and keeps the rows until retention ends them. Suggested privacy-policy text on Settings → Privacy.
+* Per site only: network activation is refused.

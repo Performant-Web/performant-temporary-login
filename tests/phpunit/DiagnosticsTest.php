@@ -56,6 +56,59 @@ class DiagnosticsTest extends LinkTestCase {
 		$this->assertLessThan( strpos( $text, 'link #124' ), strpos( $text, 'link #125' ) );
 	}
 
+	/**
+	 * The `Label: value` lines of the block, by label.
+	 *
+	 * @return array<string,string>
+	 */
+	private function counts(): array {
+		preg_match_all( '/^((?:Links \w+)|Live links|Users left behind): (\S+)$/m', Diagnostics::text(), $m );
+		return array_combine( $m[1], $m[2] );
+	}
+
+	public function test_counts_match_the_database() {
+		global $wpdb;
+		$ids    = $this->seed_report_links( time() );
+		$counts = $this->counts();
+		$table  = Schema::current_tables()['links'];
+		$users  = $wpdb->users;
+
+		$total = 0;
+		foreach ( array( 'active', 'used', 'expired', 'revoked' ) as $state ) {
+			$want   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE state = %s', $table, $state ) ); // phpcs:ignore WordPress.DB -- the test reads the table for its expected value.
+			$total += $want;
+			$this->assertSame( (string) $want, $counts[ "Links $state" ], "Links $state" );
+		}
+		$this->assertSame( count( $ids ), $total, 'the seed has one row per case' );
+
+		$live = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE state IN ( 'active', 'used' ) AND expires_at > %d", $table, time() ) ); // phpcs:ignore WordPress.DB -- the test reads the table for its expected value.
+		$this->assertSame( (string) $live, $counts['Live links'] );
+
+		// A link left behind: expired or revoked, its user still in the database (on multisite, still with a role here).
+		$left = is_multisite()
+			? $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i l INNER JOIN %i m ON m.user_id = l.user_id AND m.meta_key = %s WHERE l.state IN ( 'expired', 'revoked' )", $table, $wpdb->usermeta, $wpdb->get_blog_prefix() . 'capabilities' ) ) // phpcs:ignore WordPress.DB -- the test reads the table for its expected value.
+			: $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i l INNER JOIN %i u ON u.ID = l.user_id WHERE l.state IN ( 'expired', 'revoked' )", $table, $users ) ); // phpcs:ignore WordPress.DB -- the test reads the table for its expected value.
+		$this->assertSame( (string) (int) $left, $counts['Users left behind'] );
+		$this->assertSame( '1', $counts['Users left behind'], 'the seed leaves exactly one user behind' );
+	}
+
+	public function test_last_twenty_rows_match_the_database_with_ties() {
+		global $wpdb;
+		for ( $i = 1; $i <= 25; $i++ ) {
+			// Four rows share each time, so only the id decides their order.
+			$this->row( 1000000 + intdiv( $i, 4 ) * 60, $i );
+		}
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT logged_at, link_id FROM %i ORDER BY logged_at DESC, id DESC LIMIT 20', Schema::current_tables()['log'] ) ); // phpcs:ignore WordPress.DB -- the test reads the table for its expected value.
+		$want = array_map(
+			static fn ( $row ): string => sprintf( '%s use link #%d', gmdate( 'Y-m-d H:i:s', (int) $row->logged_at ), (int) $row->link_id ),
+			$rows
+		);
+
+		preg_match_all( '/^Row \d+: (.+)$/m', Diagnostics::text(), $m );
+		$this->assertCount( 20, $want );
+		$this->assertSame( $want, $m[1] );
+	}
+
 	public function test_nothing_personal_or_secret() {
 		$admin  = $this->admin();
 		$result = ( new LinkFactory( $this->repo ) )->create( $admin, new CreateRequest( 'Zelda Helper', 'editor', DAY_IN_SECONDS, 1, '/wp-admin/' ) );

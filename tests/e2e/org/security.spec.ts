@@ -10,7 +10,7 @@ import { setPluginStatus } from '../utils/main-flow';
 // own nonce for an action (`nonce_for`).
 const REST: string[] = [];
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [ 'admin_post_perftl_create', 'admin_post_perftl_revoke', 'admin_post_perftl_revoke_all' ];
+const ADMIN_POST: string[] = [ 'admin_post_perftl_create', 'admin_post_perftl_keep_data', 'admin_post_perftl_revoke', 'admin_post_perftl_revoke_all' ];
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string };
 
@@ -94,4 +94,34 @@ test.describe( 'Org pain suite: our entry points', () => {
 			await page.locator( 'tbody tr', { hasText: 'Revoke Probe' } ).first().getByRole( 'button', { name: 'Revoke' } ).click();
 		} );
 	}
+	test( 'perftl_keep_data refuses anonymous, a subscriber and a missing or wrong nonce', async ( { page, playwright, baseURL, requestUtils } ) => {
+		const screen = '/wp-admin/users.php?page=performant-temporary-login';
+		const tickBox = page.getByLabel( /Keep the log when the plugin is deleted/ );
+		await page.goto( screen );
+		await expect( tickBox, 'the tick box starts off' ).not.toBeChecked();
+
+		const form = { action: 'perftl_keep_data', keep_data: '1' };
+		const probe = await page.request.get( '/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=perftl_keep_data' );
+		expect( ( ( await probe.json() ) as Probe ).nonce, 'the administrator has a nonce' ).not.toBe( '' );
+
+		const anonymous = await playwright.request.newContext( { baseURL: baseURL ?? undefined, storageState: { cookies: [], origins: [] } } );
+		expect( ( await anonymous.post( '/wp-admin/admin-post.php', { form, maxRedirects: 0 } ) ).status(), 'anonymous' ).toBe( 400 );
+		await anonymous.dispose();
+
+		expect( ( await page.request.post( '/wp-admin/admin-post.php', { form, maxRedirects: 0 } ) ).status(), 'no nonce' ).toBe( 403 );
+		expect( ( await page.request.post( '/wp-admin/admin-post.php', { form: { ...form, _wpnonce: 'bad' }, maxRedirects: 0 } ) ).status(), 'wrong nonce' ).toBe( 403 );
+
+		const password = 'Sub-' + Date.now() + '-pw!';
+		const sub = ( await requestUtils.rest( { method: 'POST', path: '/wp/v2/users', data: { username: 'perftl-sub-keep-data', email: 'sub-keep-data@example.com', password, roles: [ 'subscriber' ] } } ) ) as { id: number };
+		const ctx = await playwright.request.newContext( { baseURL: baseURL ?? undefined, storageState: { cookies: [], origins: [] } } );
+		await ctx.post( '/wp-login.php', { form: { log: 'perftl-sub-keep-data', pwd: password } } );
+		const own = await ctx.get( '/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=perftl_keep_data' );
+		const subNonce = ( ( await own.json() ) as Probe ).nonce;
+		expect( ( await ctx.post( '/wp-admin/admin-post.php', { form: { ...form, _wpnonce: subNonce }, maxRedirects: 0 } ) ).status(), 'subscriber' ).toBe( 403 );
+		await ctx.dispose();
+		await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/users/${ sub.id }`, params: { force: true, reassign: 1 } } );
+
+		await page.goto( screen );
+		await expect( tickBox, 'the setting did not change' ).not.toBeChecked();
+	} );
 } );

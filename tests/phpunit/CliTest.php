@@ -173,4 +173,47 @@ class CliTest extends LinkTestCase {
 		$this->assertStringContainsString( '[--locale=<locale>]', $doc );
 		$this->assertStringContainsString( ': A language installed on this site, such as de_DE, or site-default. Default site-default.', $doc );
 	}
+
+	/**
+	 * The state and use count of each link, read back from the table, so a refusal that changed a row shows.
+	 *
+	 * @param int[] $ids Link ids.
+	 * @return array<int,array{state:string,uses_made:int}>
+	 */
+	private function link_rows( array $ids ): array {
+		$rows = array();
+		foreach ( $ids as $id ) {
+			$link        = $this->repo->find( $id );
+			$rows[ $id ] = array(
+				'state'     => $link->state,
+				'uses_made' => $link->uses_made,
+			);
+		}
+		return $rows;
+	}
+
+	public function test_an_editor_is_refused_revoke_by_id_and_all_and_nothing_changes() {
+		$a      = $this->create_as_admin();
+		$b      = $this->create_as_admin();
+		$ids    = array( $a['link_id'], $b['link_id'] );
+		$before = $this->link_rows( $ids );
+		$live   = $this->repo->live_ids();
+
+		$editor = new \WP_User( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->as_user( $editor );
+		$cli = new Cli();
+
+		$by_id = $cli->revoke_links( array( $a['link_id'] ), false );
+		$this->assertWPError( $by_id );
+		$this->assertSame( 'perftl_forbidden', $by_id->get_error_code() );
+
+		$all = $cli->revoke_links( array(), true );
+		$this->assertWPError( $all );
+		$this->assertSame( 'perftl_forbidden', $all->get_error_code() );
+
+		$this->assertSame( $before, $this->link_rows( $ids ) );
+		$this->assertSame( $live, $this->repo->live_ids() );
+		$this->assertNotFalse( get_userdata( $this->repo->find( $a['link_id'] )->user_id ) );
+		$this->assertNotFalse( get_userdata( $this->repo->find( $b['link_id'] )->user_id ) );
+	}
 }

@@ -197,4 +197,30 @@ class AdminScreenTest extends LinkTestCase {
 		AdminScreen::enqueue( 'users_page_performant-temporary-login' );
 		$this->assertTrue( wp_script_is( 'perftl-admin', 'enqueued' ) );
 	}
+
+	/**
+	 * A subscriber and an editor, who lack create_users or promote_users, get a 403 and no page.
+	 */
+	public function test_a_subscriber_and_an_editor_get_403_and_no_form_or_links() {
+		$this->make();
+		$die_handler = static function ( $message, $title = '', $args = array() ) {
+			throw new \RuntimeException( 'die:' . ( $args['response'] ?? 500 ) . ':' . $message ); // phpcs:ignore WordPress.Security.EscapeOutput
+		};
+		$use_handler = static fn() => $die_handler;
+		add_filter( 'wp_die_handler', $use_handler );
+
+		foreach ( array( 'subscriber', 'editor' ) as $role ) {
+			wp_set_current_user( self::factory()->user->create( array( 'role' => $role ) ) );
+			ob_start();
+			try {
+				AdminScreen::render();
+				$this->fail( "Expected a 403 for {$role}." );
+			} catch ( \RuntimeException $e ) {
+				$html = (string) ob_get_clean();
+				$this->assertStringStartsWith( 'die:403:', $e->getMessage(), $role );
+			}
+			$this->assertSame( '', $html, "No markup for {$role}." );
+		}
+		remove_filter( 'wp_die_handler', $use_handler );
+	}
 }

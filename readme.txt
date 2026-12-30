@@ -1,4 +1,5 @@
 === Performant Temporary Login ===
+Contributors: performantweb
 Tags: temporary login, login link, magic link, support access, users
 Requires at least: 6.8
 Tested up to: 7.2

@@ -97,6 +97,50 @@ class CliTest extends LinkTestCase {
 		$this->assertStringNotContainsString( 't=', wp_json_encode( $rows ) );
 	}
 
+	public function test_an_editor_is_refused_list_and_sees_no_rows() {
+		$this->create_as_admin();
+		$editor = new \WP_User( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->as_user( $editor );
+
+		$rows = ( new Cli() )->list_rows();
+		$this->assertWPError( $rows );
+		$this->assertSame( 'perftl_forbidden', $rows->get_error_code() );
+	}
+
+	public function test_a_subscriber_is_refused_list() {
+		$this->create_as_admin();
+		$subscriber = new \WP_User( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->as_user( $subscriber );
+
+		$rows = ( new Cli() )->list_rows();
+		$this->assertWPError( $rows );
+		$this->assertSame( 'perftl_forbidden', $rows->get_error_code() );
+	}
+
+	public function test_list_without_a_user_is_refused() {
+		$this->create_as_admin();
+		wp_set_current_user( 0 );
+
+		$rows = ( new Cli() )->list_rows();
+		$this->assertWPError( $rows );
+		$this->assertSame( 'perftl_cli_user', $rows->get_error_code() );
+	}
+
+	public function test_a_refused_list_leaves_the_links_unchanged() {
+		$a      = $this->create_as_admin();
+		$b      = $this->create_as_admin();
+		$ids    = array( $a['link_id'], $b['link_id'] );
+		$before = $this->link_rows( $ids );
+		$live   = $this->repo->live_ids();
+
+		$editor = new \WP_User( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$this->as_user( $editor );
+		$this->assertWPError( ( new Cli() )->list_rows() );
+
+		$this->assertSame( $before, $this->link_rows( $ids ) );
+		$this->assertSame( $live, $this->repo->live_ids() );
+	}
+
 	public function test_revoke_two_ids_all_and_unknown() {
 		$a   = $this->create_as_admin();
 		$b   = $this->create_as_admin();

@@ -84,8 +84,13 @@ final class Cli {
 	 */
 	public function list( array $args, array $assoc ): void {
 		unset( $args );
+		$rows = $this->list_rows();
+		if ( is_wp_error( $rows ) ) {
+			\WP_CLI::error( $rows->get_error_message() );
+			return;
+		}
 		$format = $assoc['format'] ?? 'table';
-		\WP_CLI\Utils\format_items( $format, $this->list_rows(), array( 'id', 'name', 'role', 'state', 'creator', 'expires', 'uses', 'last_used' ) );
+		\WP_CLI\Utils\format_items( $format, $rows, array( 'id', 'name', 'role', 'state', 'creator', 'expires', 'uses', 'last_used' ) );
 	}
 
 	/**
@@ -163,11 +168,15 @@ final class Cli {
 	}
 
 	/**
-	 * Rows for the list command, newest first. Never a token or hash.
+	 * Rows for the list command, newest first. Never a token or hash. Same capability check as revoke.
 	 *
-	 * @return array<int,array<string,string|int>>
+	 * @return array<int,array<string,string|int>>|WP_Error
 	 */
-	public function list_rows(): array {
+	public function list_rows(): array|WP_Error {
+		$creator = $this->creator();
+		if ( is_wp_error( $creator ) ) {
+			return $creator;
+		}
 		$repo = new LinkRepository();
 		$rows = array();
 		$page = 1;

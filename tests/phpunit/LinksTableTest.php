@@ -56,7 +56,7 @@ class LinksTableTest extends LinkTestCase {
 	}
 
 	private function cell( LinksTable $table, Link $link, string $column ): string {
-		$method = new \ReflectionMethod( $table, 'column_default' );
+		$method = perftl_accessible( new \ReflectionMethod( $table, 'column_default' ) );
 		return (string) $method->invoke( $table, $link, $column );
 	}
 

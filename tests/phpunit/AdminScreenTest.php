@@ -179,7 +179,7 @@ class AdminScreenTest extends LinkTestCase {
 		$this->assertSame( $none, $wpdb->num_queries - $before );
 		$this->assertLessThanOrEqual( 12, $wpdb->num_queries - $before );
 
-		$method = new \ReflectionMethod( AdminScreen::class, 'language_select' );
+		$method = perftl_accessible( new \ReflectionMethod( AdminScreen::class, 'language_select' ) );
 		$start  = hrtime( true );
 		$method->invoke( null, $twenty );
 		$this->assertLessThanOrEqual( 5.0, ( hrtime( true ) - $start ) / 1e6 );

@@ -213,7 +213,7 @@ class CliTest extends LinkTestCase {
 	}
 
 	public function test_the_create_docblock_lists_the_locale_option() {
-		$doc = ( new \ReflectionMethod( Cli::class, 'create' ) )->getDocComment();
+		$doc = perftl_accessible( new \ReflectionMethod( Cli::class, 'create' ) )->getDocComment();
 		$this->assertStringContainsString( '[--locale=<locale>]', $doc );
 		$this->assertStringContainsString( ': A language installed on this site, such as de_DE, or site-default. Default site-default.', $doc );
 	}
